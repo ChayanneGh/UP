@@ -13,9 +13,10 @@ public class SalidaController(SalidaSrv salidaSrv) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post([FromBody] SalidaDto salida)
     {
-        if (!await salidaSrv.Create(salida.ToEntity())) return NotFound();
+        var entity = salida.ToEntity();
+        if (!await salidaSrv.Create(entity)) return NotFound();
 
-        return Ok();
+        return CreatedAtAction(nameof(GetById), new { SalidaId = entity.SalidaId }, entity.ToDto());
     }
 
     [HttpGet]

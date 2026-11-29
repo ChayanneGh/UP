@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
+    <File Path="Android-Client-API.md" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="UP.Api/UP.Api.csproj" />
@@ -14,5 +15,6 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Application.UniteTest/Application.UnitTests.csproj" Id="98623d86-8828-4306-8e31-b195b09fcfed" />
+    <Project Path="Tests/UP.Api.Tests/UP.Api.Tests.csproj" />
   </Folder>
 </Solution>

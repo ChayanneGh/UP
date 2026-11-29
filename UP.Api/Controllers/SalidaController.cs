@@ -1,6 +1,7 @@
 ﻿﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UP.Application.Service;
+using UP.Api.DTOs;
 using UP.Infrastructure.Entities;
 
 namespace UP.Api.Controllers;
@@ -10,9 +11,9 @@ namespace UP.Api.Controllers;
 public class SalidaController(SalidaSrv salidaSrv) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Post([FromBody] Salida salida)
+    public async Task<IActionResult> Post([FromBody] SalidaDto salida)
     {
-        if (!await salidaSrv.Create(salida)) return NotFound();
+        if (!await salidaSrv.Create(salida.ToEntity())) return NotFound();
 
         return Ok();
     }
@@ -24,7 +25,7 @@ public class SalidaController(SalidaSrv salidaSrv) : ControllerBase
 
         if (Lista is null) return NotFound();
 
-        return Ok(Lista);
+        return Ok(Lista.Select(salida => salida.ToDto()));
     }
 
     [HttpGet("{SalidaId}")]
@@ -34,7 +35,7 @@ public class SalidaController(SalidaSrv salidaSrv) : ControllerBase
 
         if (salida is null) return NotFound();
 
-        return Ok(salida);
+        return Ok(salida.ToDto());
     }
 
     [HttpDelete("{SalidaId}")]
@@ -46,9 +47,9 @@ public class SalidaController(SalidaSrv salidaSrv) : ControllerBase
     }
 
     [HttpPut("{SalidaId}")]
-    public async Task<IActionResult> Put(int SalidaId, [FromBody] Salida salida)
+    public async Task<IActionResult> Put(int SalidaId, [FromBody] SalidaDto salida)
     {
-        if (!await salidaSrv.Update(SalidaId, salida)) return NotFound();
+        if (!await salidaSrv.Update(SalidaId, salida.ToEntity())) return NotFound();
 
         return Ok();
     }

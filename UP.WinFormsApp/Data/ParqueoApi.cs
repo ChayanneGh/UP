@@ -27,6 +27,12 @@ public sealed class ReservacionItem
     public string UsuarioNombre { get; set; } = string.Empty;
 }
 
+public sealed class UsuarioItem
+{
+    public int UsuarioId { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+}
+
 public sealed record ResultadoSalida(
     int EntradaId,
     string Placa,
@@ -76,8 +82,33 @@ public static class ParqueoApi
         return await respuesta.Content.ReadFromJsonAsync<List<ReservacionItem>>() ?? [];
     }
 
-    public static async Task<int> RegistrarEntradaAsync(string placa, int espacioId)
+    public static async Task<List<UsuarioItem>> ObtenerUsuariosAsync()
     {
+        using var respuesta = await Cliente.GetAsync("api/Usuario");
+        await VerificarAsync(respuesta);
+
+        return await respuesta.Content.ReadFromJsonAsync<List<UsuarioItem>>() ?? [];
+    }
+
+    public static async Task<int> RegistrarEntradaAsync(string placa, int espacioId, int usuarioId = 0)
+    {
+        // Si se provee usuarioId, se intenta registrar directamente vía api/Entrada
+        if (usuarioId > 0)
+        {
+            var body = new
+            {
+                HoraEntrada = DateTime.Now,
+                EspacioId = espacioId,
+                UsuarioId = usuarioId,
+                Placa = placa.Trim().ToUpperInvariant(),
+                Estado = true
+            };
+            using var resp = await Cliente.PostAsJsonAsync("api/Entrada", body);
+            if (resp.IsSuccessStatusCode)
+                return 1;
+        }
+
+        // Fallback o flujo estándar de caja
         using var respuesta = await Cliente.PostAsJsonAsync(
             "api/Caja/entradas", new { placa, espacioId });
 

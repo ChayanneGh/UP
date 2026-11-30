@@ -7,7 +7,7 @@ namespace UP.WinFormsApp.Data;
 /// </summary>
 internal static class ApiConfig
 {
-    private const string UrlPorDefecto = "http://localhost:5029/";
+    private const string UrlPorDefecto = "https://upapi20261128171959-g3fufbd3fnbuakee.mexicocentral-01.azurewebsites.net/";
 
     public static string BaseUrl { get; } = Cargar();
 

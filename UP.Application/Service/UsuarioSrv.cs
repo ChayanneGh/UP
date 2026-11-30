@@ -6,26 +6,26 @@ namespace UP.Application.Service;
 
 public class UsuarioSrv(IDbContextFactory<P4rquingContext> contextFactory)
 {
-    public async Task<bool> Create(Usuario usuario)
+    public virtual async Task<bool> Create(Usuario usuario)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Usuarios.Add(usuario);
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<List<Usuario>> Read()
+    public virtual async Task<List<Usuario>> Read()
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Usuarios.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Usuario?> ReadOne(int id)
+    public virtual async Task<Usuario?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Usuarios.AsNoTracking().FirstOrDefaultAsync(e => e.UsuarioId == id);
     }
 
-    public async Task<bool> Update(int id, Usuario usuario)
+    public virtual async Task<bool> Update(int id, Usuario usuario)
     {
         if (id != usuario.UsuarioId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -33,7 +33,7 @@ public class UsuarioSrv(IDbContextFactory<P4rquingContext> contextFactory)
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var usuario = await contexto.Usuarios.FirstOrDefaultAsync(e => e.UsuarioId == id);

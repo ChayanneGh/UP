@@ -11,7 +11,12 @@ public class UsuarioController(UsuarioSrv service) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Post([FromBody] UsuarioDto dto)
-        => await service.Create(dto.ToEntity()) ? Ok() : NotFound();
+    {
+        var entity = dto.ToEntity();
+        return await service.Create(entity)
+            ? CreatedAtAction(nameof(GetById), new { id = entity.UsuarioId }, entity.ToDto())
+            : NotFound();
+    }
 
     [HttpGet]
     public async Task<IActionResult> Get() => Ok((await service.Read()).Select(entity => entity.ToDto()));

@@ -6,14 +6,14 @@ namespace UP.Application.Service;
 
 public class EntradaSrv(IDbContextFactory<P4rquingContext> contextFactory)
 {
-    public async Task<bool> Create(Entrada entrada)
+    public virtual async Task<bool> Create(Entrada entrada)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 
         contexto.Entradas.Add(entrada);
         return await contexto.SaveChangesAsync() > 0;
     }
-    public async Task<List<Entrada>> Read()
+    public virtual async Task<List<Entrada>> Read()
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 
@@ -21,7 +21,7 @@ public class EntradaSrv(IDbContextFactory<P4rquingContext> contextFactory)
             .AsNoTracking()
             .ToListAsync();
     }
-    public async Task<Entrada?> ReadOne(int Id)
+    public virtual async Task<Entrada?> ReadOne(int Id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 
@@ -29,7 +29,7 @@ public class EntradaSrv(IDbContextFactory<P4rquingContext> contextFactory)
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.EntradaId == Id);
     }
-    public async Task<bool> Update(int Id, Entrada entrada)
+    public virtual async Task<bool> Update(int Id, Entrada entrada)
     {
         if (Id != entrada.EntradaId) return false;
 
@@ -38,7 +38,7 @@ public class EntradaSrv(IDbContextFactory<P4rquingContext> contextFactory)
         contexto.Entradas.Update(entrada);
         return await contexto.SaveChangesAsync() > 0;
     }
-    public async Task<bool> Delete(int Id)
+    public virtual async Task<bool> Delete(int Id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 

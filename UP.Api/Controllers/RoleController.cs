@@ -11,7 +11,12 @@ public class RoleController(RoleSrv service) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Post([FromBody] RoleDto dto)
-        => await service.Create(dto.ToEntity()) ? Ok() : NotFound();
+    {
+        var entity = dto.ToEntity();
+        return await service.Create(entity)
+            ? CreatedAtAction(nameof(GetById), new { id = entity.RolId }, entity.ToDto())
+            : NotFound();
+    }
 
     [HttpGet]
     public async Task<IActionResult> Get() => Ok((await service.Read()).Select(entity => entity.ToDto()));

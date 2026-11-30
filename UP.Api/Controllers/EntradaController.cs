@@ -13,9 +13,10 @@ public class EntradaController(EntradaSrv entradaSrv) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post([FromBody] EntradaDto entrada)
     {
-        if (!await entradaSrv.Create(entrada.ToEntity())) return NotFound();
+        var entity = entrada.ToEntity();
+        if (!await entradaSrv.Create(entity)) return NotFound();
 
-        return Ok();
+        return CreatedAtAction(nameof(GetById), new { EntradaId = entity.EntradaId }, entity.ToDto());
     }
 
     [HttpGet]

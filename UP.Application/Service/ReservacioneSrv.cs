@@ -6,26 +6,26 @@ namespace UP.Application.Service;
 
 public class ReservacioneSrv(IDbContextFactory<P4rquingContext> contextFactory)
 {
-    public async Task<bool> Create(Reservacione reservacion)
+    public virtual async Task<bool> Create(Reservacione reservacion)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Reservaciones.Add(reservacion);
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<List<Reservacione>> Read()
+    public virtual async Task<List<Reservacione>> Read()
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Reservaciones.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Reservacione?> ReadOne(int id)
+    public virtual async Task<Reservacione?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Reservaciones.AsNoTracking().FirstOrDefaultAsync(e => e.ReservacionId == id);
     }
 
-    public async Task<bool> Update(int id, Reservacione reservacion)
+    public virtual async Task<bool> Update(int id, Reservacione reservacion)
     {
         if (id != reservacion.ReservacionId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -33,7 +33,7 @@ public class ReservacioneSrv(IDbContextFactory<P4rquingContext> contextFactory)
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var reservacion = await contexto.Reservaciones.FirstOrDefaultAsync(e => e.ReservacionId == id);

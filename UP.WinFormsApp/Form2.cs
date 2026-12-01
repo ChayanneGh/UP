@@ -139,7 +139,7 @@ namespace UP.WinFormsApp
             try
             {
                 SetBusy(true);
-                var entradaId = await ParqueoApi.RegistrarEntradaAsync(placa, espacioId);
+                var entradaId = await ParqueoApi.RegistrarEntradaAsync(placa, espacioId, _sesion.UsuarioId);
 
                 MessageBox.Show(this,
                     $"Entrada registrada correctamente.\n\n" +
@@ -251,7 +251,7 @@ namespace UP.WinFormsApp
             try
             {
                 SetBusy(true);
-                var entradaId = await ParqueoApi.ConfirmarReservaAsync(reservacionId);
+                var entradaId = await ParqueoApi.ConfirmarReservaAsync(reservacionId, _sesion.UsuarioId);
 
                 MessageBox.Show(this,
                     $"Reservación confirmada.\nSe registró la entrada {entradaId}.",

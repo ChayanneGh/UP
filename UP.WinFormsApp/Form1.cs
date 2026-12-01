@@ -60,7 +60,7 @@ namespace UP.WinFormsApp
             {
                 MessageBox.Show(this,
                     $"No se pudo conectar con la API ({ApiConfig.BaseUrl}).\n\n" +
-                    "Verifique que el proyecto UP.Api esté en ejecución.\n\n" + ex.Message,
+                    "Verifique la conectividad con la API publicada.\n\n" + ex.Message,
                     "Error de conexión", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally

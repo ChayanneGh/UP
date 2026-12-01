@@ -226,24 +226,26 @@
             var estacionamientosTask = Http.GetFromJsonAsync<List<EstacionamientoApiDto>>("api/Estacionamiento");
             var nivelesTask = Http.GetFromJsonAsync<List<NivelApiDto>>("api/Nivele");
             var entradasTask = Http.GetFromJsonAsync<List<EntradaApiDto>>("api/Entrada");
+            var salidasTask = Http.GetFromJsonAsync<List<SalidaApiDto>>("api/Salida");
             var reservacionesTask = Http.GetFromJsonAsync<List<ReservacionApiDto>>("api/Reservacione");
 
-            await Task.WhenAll(estacionamientosTask, nivelesTask, entradasTask, reservacionesTask);
+            await Task.WhenAll(estacionamientosTask, nivelesTask, entradasTask, salidasTask, reservacionesTask);
 
             var listaEstacionamientos = estacionamientosTask.Result ?? [];
             var listaNiveles = nivelesTask.Result ?? [];
             var listaEntradas = entradasTask.Result ?? [];
+            var listaSalidas = salidasTask.Result ?? [];
             var listaReservaciones = reservacionesTask.Result ?? [];
 
-            // Diccionario de entradas activas por EspacioId (Estado == true)
+            var entradasConSalida = listaSalidas.Select(s => s.EntradaId).ToHashSet();
             var entradasActivas = listaEntradas
-                .Where(e => e.Estado ?? false)
-                .GroupBy(e => e.EspacioId)
+                .Where(e => !entradasConSalida.Contains(e.EntradaId))
+                .GroupBy(e => e.EstacionamientoId)
                 .ToDictionary(g => g.Key, g => g.First());
 
             // Conjunto de espacios con reservación
             var espaciosReservados = listaReservaciones
-                .Select(r => r.EspacioId)
+                .Select(r => r.EstacionamientoId)
                 .ToHashSet();
 
             // Mapeo por niveles
@@ -354,7 +356,7 @@
     private sealed class EntradaApiDto
     {
         public int EntradaId { get; set; }
-        public int EspacioId { get; set; }
+        public int EstacionamientoId { get; set; }
         public string Placa { get; set; } = string.Empty;
         public bool? Estado { get; set; }
     }
@@ -362,7 +364,12 @@
     private sealed class ReservacionApiDto
     {
         public int ReservacionId { get; set; }
-        public int EspacioId { get; set; }
+        public int EstacionamientoId { get; set; }
         public int UsuarioId { get; set; }
+    }
+
+    private sealed class SalidaApiDto
+    {
+        public int EntradaId { get; set; }
     }
 }

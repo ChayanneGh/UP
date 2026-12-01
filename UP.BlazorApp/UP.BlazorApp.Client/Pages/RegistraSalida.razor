@@ -135,7 +135,7 @@
                                         <tr>
                                             <td class="fw-bold">@entrada.Placa</td>
                                             <td>@nombreUsuario</td>
-                                            <td><span class="badge bg-secondary">Espacio @entrada.EspacioId</span></td>
+                                            <td><span class="badge bg-secondary">Espacio @entrada.EstacionamientoId</span></td>
                                             <td class="small text-muted">@(entrada.HoraEntrada?.ToString("g") ?? "-")</td>
                                             <td class="text-end">
                                                 <button class="btn btn-sm btn-outline-danger" @onclick="() => SeleccionarEntrada(entrada)">
@@ -177,12 +177,15 @@
         {
             var usuariosTask = Http.GetFromJsonAsync<List<UsuarioOption>>("api/Usuario");
             var entradasTask = Http.GetFromJsonAsync<List<EntradaActivaItem>>("api/Entrada");
+            var salidasTask = Http.GetFromJsonAsync<List<SalidaApiDto>>("api/Salida");
 
-            await Task.WhenAll(usuariosTask, entradasTask);
+            await Task.WhenAll(usuariosTask, entradasTask, salidasTask);
 
             usuarios = usuariosTask.Result ?? [];
+            var salidas = salidasTask.Result ?? [];
+            var entradasConSalida = salidas.Select(s => s.EntradaId).ToHashSet();
             entradasActivas = (entradasTask.Result ?? [])
-                .Where(e => e.Estado ?? false)
+                .Where(e => !entradasConSalida.Contains(e.EntradaId))
                 .OrderByDescending(e => e.HoraEntrada)
                 .ToList();
         }
@@ -228,11 +231,40 @@
 
         try
         {
-            using var response = await Http.PostAsJsonAsync("api/Caja/salidas", new { placa });
+            var entrada = entradasActivas.FirstOrDefault(e =>
+                e.Placa.Equals(placa, StringComparison.OrdinalIgnoreCase));
+
+            if (entrada is null || entrada.HoraEntrada is null)
+            {
+                message = "No existe una entrada activa para esa placa.";
+                hasError = true;
+                return;
+            }
+
+            var horaSalida = DateTime.Now;
+            using var response = await Http.PostAsJsonAsync("api/Salida", new SalidaApiDto
+            {
+                HoraSalida = horaSalida,
+                EntradaId = entrada.EntradaId
+            });
 
             if (response.IsSuccessStatusCode)
             {
-                ultimoResultado = await response.Content.ReadFromJsonAsync<ResultadoSalidaDto>();
+                var horas = Math.Max(1, (int)Math.Ceiling(
+                    (horaSalida - entrada.HoraEntrada.Value).TotalHours));
+                var tarifas = await Http.GetFromJsonAsync<List<TarifaApiDto>>("api/Tarifa") ?? [];
+                var tarifa = tarifas.Where(t => t.EsActiva != false)
+                    .OrderByDescending(t => t.VigenciaInicio)
+                    .FirstOrDefault();
+
+                ultimoResultado = new ResultadoSalidaDto(
+                    entrada.EntradaId,
+                    entrada.Placa,
+                    entrada.EstacionamientoId,
+                    entrada.HoraEntrada.Value,
+                    horaSalida,
+                    horas * (tarifa?.TarifaHora ?? 0m),
+                    horas);
                 message = $"Salida registrada correctamente para la placa {placa}.";
                 hasError = false;
                 salidaForm.Reset();
@@ -240,10 +272,8 @@
             }
             else
             {
-                var errorBody = await response.Content.ReadFromJsonAsync<ErrorApiDto>();
-                message = !string.IsNullOrWhiteSpace(errorBody?.Mensaje)
-                    ? errorBody.Mensaje
-                    : $"La API rechazó la operación ({(int)response.StatusCode}).";
+                var errorText = await response.Content.ReadAsStringAsync();
+                message = $"La API rechazó la operación ({(int)response.StatusCode}): {errorText}";
                 hasError = true;
             }
         }
@@ -286,10 +316,24 @@
     {
         public int EntradaId { get; set; }
         public DateTime? HoraEntrada { get; set; }
-        public int EspacioId { get; set; }
+        public int EstacionamientoId { get; set; }
         public int UsuarioId { get; set; }
         public string Placa { get; set; } = string.Empty;
         public bool? Estado { get; set; }
+    }
+
+    private sealed class SalidaApiDto
+    {
+        public int SalidaId { get; set; }
+        public DateTime? HoraSalida { get; set; }
+        public int EntradaId { get; set; }
+    }
+
+    private sealed class TarifaApiDto
+    {
+        public decimal TarifaHora { get; set; }
+        public DateTime VigenciaInicio { get; set; }
+        public bool? EsActiva { get; set; }
     }
 
     private sealed record ResultadoSalidaDto(
@@ -301,5 +345,4 @@
         decimal Monto,
         int HorasCobradas);
 
-    private sealed record ErrorApiDto(string? Mensaje);
 }

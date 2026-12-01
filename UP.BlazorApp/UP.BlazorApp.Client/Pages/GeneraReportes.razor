@@ -1,0 +1,622 @@
+@page "/genera-reportes"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using System.Text
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<PageTitle>Generar Reportes</PageTitle>
+
+<div class="reporte-page container-fluid mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h2 class="mb-1 text-primary">
+                <i class="bi bi-file-earmark-bar-graph me-2"></i>Generar Reportes
+            </h2>
+            <p class="text-muted mb-0">
+                Reporte de tarifas y recaudación obtenido en tiempo real desde la API de Azure.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <button class="btn btn-outline-primary" @onclick="CargarDatosAsync" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+            </button>
+            <a class="btn btn-outline-success @(CsvHref is null ? "disabled" : "")"
+               href="@CsvHref"
+               download="@NombreArchivoCsv"
+               aria-disabled="@(CsvHref is null)">
+                <i class="bi bi-download me-1"></i>Exportar CSV
+            </a>
+            <button class="btn btn-outline-secondary" @onclick="ImprimirAsync" disabled="@isLoading">
+                <i class="bi bi-printer me-1"></i>Imprimir
+            </button>
+        </div>
+    </div>
+
+    <!-- Estado de la conexión con la API de Azure -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (error is null && !isLoading)
+                {
+                    <span class="badge bg-success">
+                        <i class="bi bi-cloud-check me-1"></i>API de Azure conectada
+                    </span>
+                }
+                else if (error is not null)
+                {
+                    <span class="badge bg-danger">
+                        <i class="bi bi-cloud-slash me-1"></i>Sin conexión
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">Conectando…</span>
+                }
+                <small class="text-muted text-break">@ApiBaseUrl</small>
+            </div>
+            <small class="text-muted">
+                Última actualización:
+                @(ultimaActualizacion?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")
+            </small>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="alert alert-danger" role="alert">
+            <h5 class="alert-heading">No se pudo generar el reporte</h5>
+            <p class="mb-2">@error</p>
+            <button class="btn btn-sm btn-outline-danger" @onclick="CargarDatosAsync">Reintentar</button>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="d-flex align-items-center gap-2 text-muted my-5">
+            <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+            <span>Cargando tarifas y transacciones desde @ApiBaseUrl …</span>
+        </div>
+    }
+    else if (error is null)
+    {
+        <!-- Filtros -->
+        <div class="card border-0 shadow-sm mb-4 no-print">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label class="form-label" for="filtro-desde">Desde</label>
+                        <input id="filtro-desde" type="date" class="form-control"
+                               @bind="desde" @bind:format="yyyy-MM-dd" />
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label class="form-label" for="filtro-hasta">Hasta</label>
+                        <input id="filtro-hasta" type="date" class="form-control"
+                               @bind="hasta" @bind:format="yyyy-MM-dd" />
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label" for="filtro-tarifa">Tarifa</label>
+                        <select id="filtro-tarifa" class="form-select" @bind="tarifaFiltro">
+                            <option value="0">Todas las tarifas</option>
+                            @foreach (var tarifa in tarifas.OrderBy(t => t.TarifaId))
+                            {
+                                <option value="@tarifa.TarifaId">
+                                    Tarifa #@tarifa.TarifaId — @Moneda(tarifa.TarifaHora)/hora
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-2">
+                        <label class="form-label" for="filtro-estado">Estado</label>
+                        <select id="filtro-estado" class="form-select" @bind="estadoFiltro">
+                            <option value="todas">Todas</option>
+                            <option value="activas">Solo activas</option>
+                            <option value="inactivas">Solo inactivas</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="RangoEsteMes">Este mes</button>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="RangoUltimos30Dias">Últimos 30 días</button>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="RangoTodo">Todo</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resumen -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card border-0 shadow-sm bg-primary text-white h-100">
+                    <div class="card-body">
+                        <h6 class="card-subtitle text-white-50">Tarifas en el reporte</h6>
+                        <h2 class="card-title fw-bold my-2">@Filas.Count</h2>
+                        <small>@TarifasActivas activa(s) · @(Filas.Count - TarifasActivas) inactiva(s)</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card border-0 shadow-sm bg-success text-white h-100">
+                    <div class="card-body">
+                        <h6 class="card-subtitle text-white-50">Recaudación del periodo</h6>
+                        <h2 class="card-title fw-bold my-2">@Moneda(Recaudacion)</h2>
+                        <small>Según transacciones filtradas</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card border-0 shadow-sm bg-dark text-white h-100">
+                    <div class="card-body">
+                        <h6 class="card-subtitle text-white-50">Transacciones</h6>
+                        <h2 class="card-title fw-bold my-2">@TransaccionesVisibles.Count</h2>
+                        <small>Del @desde.ToString("dd/MM/yyyy") al @hasta.ToString("dd/MM/yyyy")</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card border-0 shadow-sm bg-warning text-dark h-100">
+                    <div class="card-body">
+                        <h6 class="card-subtitle text-muted">Promedio por transacción</h6>
+                        <h2 class="card-title fw-bold my-2">
+                            @Moneda(TransaccionesVisibles.Count == 0 ? 0 : Recaudacion / TransaccionesVisibles.Count)
+                        </h2>
+                        <small>Monto promedio cobrado</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de tarifas -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-cash-coin me-2"></i>Reporte de tarifas
+                </h5>
+                <span class="badge bg-light text-dark border">@Filas.Count tarifa(s)</span>
+            </div>
+            <div class="card-body p-0">
+                @if (Filas.Count == 0)
+                {
+                    <div class="alert alert-info m-3 mb-3">
+                        No hay tarifas que coincidan con los filtros seleccionados.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tarifa</th>
+                                    <th class="text-end">Por hora</th>
+                                    <th class="text-end">Por día</th>
+                                    <th>Vigencia desde</th>
+                                    <th>Estado</th>
+                                    <th class="text-end">Transacciones</th>
+                                    <th class="text-end">Recaudado</th>
+                                    <th style="min-width: 130px;">Participación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var fila in Filas)
+                                {
+                                    <tr class="@(fila.Tarifa.EsActiva == true ? string.Empty : "table-light")">
+                                        <td class="fw-semibold">#@fila.Tarifa.TarifaId</td>
+                                        <td class="text-end">@Moneda(fila.Tarifa.TarifaHora)</td>
+                                        <td class="text-end">@Moneda(fila.Tarifa.TarifaDia)</td>
+                                        <td>@fila.Tarifa.VigenciaInicio.ToString("dd/MM/yyyy")</td>
+                                        <td>
+                                            <span class="badge @(fila.Tarifa.EsActiva == true ? "bg-success" : "bg-secondary")">
+                                                @(fila.Tarifa.EsActiva == true ? "Activa" : "Inactiva")
+                                            </span>
+                                        </td>
+                                        <td class="text-end">@fila.Transacciones</td>
+                                        <td class="text-end fw-semibold">@Moneda(fila.Recaudado)</td>
+                                        <td>
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar bg-primary" role="progressbar"
+                                                     style="width: @fila.ParticipacionTexto"
+                                                     aria-valuenow="@fila.Participacion"
+                                                     aria-valuemin="0"
+                                                     aria-valuemax="100"></div>
+                                            </div>
+                                            <small class="text-muted">@fila.ParticipacionTexto</small>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light fw-semibold">
+                                <tr>
+                                    <td colspan="5">Totales</td>
+                                    <td class="text-end">@TransaccionesVisibles.Count</td>
+                                    <td class="text-end">@Moneda(Recaudacion)</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Detalle de transacciones -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-receipt me-2"></i>Transacciones del periodo
+                </h5>
+                <span class="badge bg-primary">@TransaccionesVisibles.Count</span>
+            </div>
+            <div class="card-body p-0">
+                @if (TransaccionesVisibles.Count == 0)
+                {
+                    <div class="alert alert-info m-3 mb-3">
+                        No hay transacciones registradas en el rango de fechas seleccionado.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Fecha</th>
+                                    <th>Tarifa aplicada</th>
+                                    <th>Usuario</th>
+                                    <th>Entrada</th>
+                                    <th>Salida</th>
+                                    <th class="text-end">Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var transaccion in TransaccionesVisibles)
+                                {
+                                    <tr>
+                                        <td>@transaccion.TransaccionId</td>
+                                        <td>
+                                            @(transaccion.Fecha?.ToString("dd/MM/yyyy HH:mm") ?? "—")
+                                        </td>
+                                        <td>@DescripcionTarifa(transaccion.TarifaId)</td>
+                                        <td>@NombreUsuario(transaccion.UsuarioId)</td>
+                                        <td>#@transaccion.EntradaId</td>
+                                        <td>#@transaccion.SalidaId</td>
+                                        <td class="text-end fw-semibold">@Moneda(transaccion.Monto)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light fw-semibold">
+                                <tr>
+                                    <td colspan="6" class="text-end">Total</td>
+                                    <td class="text-end">@Moneda(Recaudacion)</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <p class="text-muted small mt-3 mb-4">
+            Fuente: <code>api/Tarifa</code>, <code>api/Transaccione</code> y <code>api/Usuario</code>
+            de la API de Azure. Reporte generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm").
+        </p>
+    }
+</div>
+
+<style>
+    .reporte-page .progress {
+        background-color: #e9ecef;
+    }
+
+    .reporte-page .card {
+        border-radius: 0.6rem;
+    }
+
+    @@media print {
+        .no-print,
+        .sidebar,
+        .top-row,
+        #blazor-error-ui {
+            display: none !important;
+        }
+
+        .page {
+            flex-direction: column;
+        }
+
+        .content,
+        .reporte-page {
+            padding: 0 !important;
+        }
+
+        .reporte-page .card {
+            border: 1px solid #dee2e6 !important;
+            box-shadow: none !important;
+            break-inside: avoid;
+        }
+
+        .reporte-page .table {
+            font-size: 11px;
+        }
+
+        .reporte-page .bg-dark,
+        .reporte-page .bg-primary,
+        .reporte-page .bg-success,
+        .reporte-page .bg-warning {
+            color: #000 !important;
+            background-color: #f8f9fa !important;
+        }
+    }
+</style>
+
+@code {
+    private List<TarifaApi> tarifas = [];
+    private List<TransaccionApi> transacciones = [];
+    private Dictionary<int, string> usuarios = [];
+
+    private bool isLoading = true;
+    private string? error;
+    private DateTime? ultimaActualizacion;
+
+    private DateTime desde = DateTime.Today.AddMonths(-1);
+    private DateTime hasta = DateTime.Today;
+    private int tarifaFiltro;
+    private string estadoFiltro = "todas";
+
+    private string ApiBaseUrl => Http.BaseAddress?.ToString().TrimEnd('/') ?? "(sin configurar)";
+
+    private string NombreArchivoCsv => $"reporte-tarifas-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+
+    private IEnumerable<TarifaApi> TarifasFiltradas
+    {
+        get
+        {
+            var consulta = estadoFiltro switch
+            {
+                "activas" => tarifas.Where(t => t.EsActiva == true),
+                "inactivas" => tarifas.Where(t => t.EsActiva != true),
+                _ => tarifas.AsEnumerable()
+            };
+
+            if (tarifaFiltro > 0)
+                consulta = consulta.Where(t => t.TarifaId == tarifaFiltro);
+
+            return consulta;
+        }
+    }
+
+    private IEnumerable<TransaccionApi> TransaccionesFiltradas
+    {
+        get
+        {
+            var idsTarifas = TarifasFiltradas.Select(t => t.TarifaId).ToHashSet();
+            var inicio = desde.Date;
+            var fin = hasta.Date.AddDays(1);
+
+            return transacciones
+                .Where(t => idsTarifas.Contains(t.TarifaId))
+                .Where(t => !t.Fecha.HasValue || (t.Fecha.Value >= inicio && t.Fecha.Value < fin))
+                .OrderByDescending(t => t.Fecha)
+                .ThenByDescending(t => t.TransaccionId);
+        }
+    }
+
+    private List<FilaTarifa> Filas => ConstruirFilas();
+
+    private List<TransaccionApi> TransaccionesVisibles => TransaccionesFiltradas.ToList();
+
+    private decimal Recaudacion => TransaccionesVisibles.Sum(t => t.Monto);
+
+    private int TarifasActivas => Filas.Count(f => f.Tarifa.EsActiva == true);
+
+    private string? CsvHref
+    {
+        get
+        {
+            if (tarifas.Count == 0)
+                return null;
+
+            try
+            {
+                var contenido = "\uFEFF" + ConstruirCsv();
+                return "data:text/csv;charset=utf-8," + Uri.EscapeDataString(contenido);
+            }
+            catch (UriFormatException)
+            {
+                return null;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        isLoading = true;
+        error = null;
+
+        try
+        {
+            var tarifasTask = Http.GetFromJsonAsync<List<TarifaApi>>("api/Tarifa");
+            var transaccionesTask = Http.GetFromJsonAsync<List<TransaccionApi>>("api/Transaccione");
+            var usuariosTask = Http.GetFromJsonAsync<List<UsuarioApi>>("api/Usuario");
+
+            await Task.WhenAll(tarifasTask, transaccionesTask, usuariosTask);
+
+            tarifas = tarifasTask.Result ?? [];
+            transacciones = transaccionesTask.Result ?? [];
+            usuarios = (usuariosTask.Result ?? [])
+                .GroupBy(u => u.UsuarioId)
+                .ToDictionary(g => g.Key, g => g.First().Nombre);
+
+            if (tarifaFiltro > 0 && tarifas.All(t => t.TarifaId != tarifaFiltro))
+                tarifaFiltro = 0;
+
+            ultimaActualizacion = DateTime.Now;
+        }
+        catch (HttpRequestException ex)
+        {
+            error = $"No se pudo conectar con la API de Azure ({ApiBaseUrl}). " +
+                    $"Verifica que el servicio esté activo y que CORS permita este origen. Detalle: {ex.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            error = $"La API de Azure ({ApiBaseUrl}) tardó demasiado en responder. Intenta actualizar el reporte.";
+        }
+        catch (Exception ex) when (ex is NotSupportedException or System.Text.Json.JsonException)
+        {
+            error = $"La API respondió con un formato inesperado al generar el reporte. Detalle: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private List<FilaTarifa> ConstruirFilas()
+    {
+        var tx = TransaccionesFiltradas.ToList();
+        var total = tx.Sum(t => t.Monto);
+
+        return TarifasFiltradas
+            .OrderBy(t => t.TarifaId)
+            .Select(tarifa =>
+            {
+                var propias = tx.Where(t => t.TarifaId == tarifa.TarifaId).ToList();
+                var recaudado = propias.Sum(t => t.Monto);
+                var participacion = total <= 0 ? 0 : (double)(recaudado / total * 100);
+                return new FilaTarifa(tarifa, propias.Count, recaudado, participacion);
+            })
+            .ToList();
+    }
+
+    private string ConstruirCsv()
+    {
+        var datos = ConstruirFilas();
+        var tx = TransaccionesFiltradas.ToList();
+        var total = tx.Sum(t => t.Monto);
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Periodo,{desde:yyyy-MM-dd},{hasta:yyyy-MM-dd}");
+        sb.AppendLine($"Estado,{TextoEstado}");
+        sb.AppendLine($"API,{EscaparCsv(ApiBaseUrl)}");
+        sb.AppendLine();
+        sb.AppendLine("TarifaId,TarifaHora,TarifaDia,VigenciaInicio,Estado,Transacciones,Recaudado");
+
+        foreach (var fila in datos)
+        {
+            sb.AppendLine(string.Join(',',
+                fila.Tarifa.TarifaId,
+                fila.Tarifa.TarifaHora.ToString("F2", CultureInfo.InvariantCulture),
+                fila.Tarifa.TarifaDia.ToString("F2", CultureInfo.InvariantCulture),
+                fila.Tarifa.VigenciaInicio.ToString("yyyy-MM-dd"),
+                fila.Tarifa.EsActiva == true ? "Activa" : "Inactiva",
+                fila.Transacciones,
+                fila.Recaudado.ToString("F2", CultureInfo.InvariantCulture)));
+        }
+
+        sb.AppendLine(string.Join(',',
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "TOTAL",
+            tx.Count,
+            total.ToString("F2", CultureInfo.InvariantCulture)));
+
+        return sb.ToString();
+    }
+
+    private static string EscaparCsv(string valor) =>
+        valor.Contains(',') || valor.Contains('"')
+            ? '"' + valor.Replace("\"", "\"\"") + '"'
+            : valor;
+
+    private string TextoEstado => estadoFiltro switch
+    {
+        "activas" => "Solo activas",
+        "inactivas" => "Solo inactivas",
+        _ => "Todas"
+    };
+
+    private string DescripcionTarifa(int tarifaId)
+    {
+        var tarifa = tarifas.FirstOrDefault(t => t.TarifaId == tarifaId);
+        return tarifa is null
+            ? $"#{tarifaId}"
+            : $"#{tarifa.TarifaId} · {Moneda(tarifa.TarifaHora)}/h";
+    }
+
+    private string NombreUsuario(int usuarioId) =>
+        usuarios.TryGetValue(usuarioId, out var nombre) ? nombre : $"Usuario #{usuarioId}";
+
+    private static string Moneda(decimal valor) => $"RD$ {valor:N2}";
+
+    private void RangoEsteMes()
+    {
+        desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        hasta = DateTime.Today;
+    }
+
+    private void RangoUltimos30Dias()
+    {
+        desde = DateTime.Today.AddDays(-30);
+        hasta = DateTime.Today;
+    }
+
+    private void RangoTodo()
+    {
+        desde = new DateTime(2000, 1, 1);
+        hasta = new DateTime(2099, 12, 31);
+    }
+
+    private async Task ImprimirAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("print");
+        }
+        catch (JSException)
+        {
+            // El navegador puede bloquear la impresión; el reporte sigue visible en pantalla.
+        }
+    }
+
+    private sealed class TarifaApi
+    {
+        public int TarifaId { get; set; }
+        public decimal TarifaHora { get; set; }
+        public decimal TarifaDia { get; set; }
+        public DateTime VigenciaInicio { get; set; }
+        public bool? EsActiva { get; set; }
+    }
+
+    private sealed class TransaccionApi
+    {
+        public int TransaccionId { get; set; }
+        public int TarifaId { get; set; }
+        public int EntradaId { get; set; }
+        public int SalidaId { get; set; }
+        public int UsuarioId { get; set; }
+        public decimal Monto { get; set; }
+        public DateTime? Fecha { get; set; }
+    }
+
+    private sealed class UsuarioApi
+    {
+        public int UsuarioId { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+    }
+
+    private sealed record FilaTarifa(
+        TarifaApi Tarifa,
+        int Transacciones,
+        decimal Recaudado,
+        double Participacion)
+    {
+        public string ParticipacionTexto =>
+            Participacion.ToString("F1", CultureInfo.InvariantCulture) + "%";
+    }
+}

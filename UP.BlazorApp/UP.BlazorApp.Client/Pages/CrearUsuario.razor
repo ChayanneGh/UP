@@ -1,0 +1,259 @@
+﻿@page "/crear-usuario"
+@rendermode InteractiveWebAssembly
+@inject HttpClient Http
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Crear Usuario</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="mb-0"><i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Usuario</h4>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted mb-4">Complete la información requerida para dar de alta a un usuario en el sistema.</p>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="alert @(hasError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+                            <i class="bi @(hasError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-2"></i>
+                            @message
+                            <button type="button" class="btn-close" @onclick="() => message = null" aria-label="Close"></button>
+                        </div>
+                    }
+
+                    @if (isLoadingRoles)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Cargando roles...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Cargando catálogo de roles...</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <EditForm Model="usuarioModel" OnValidSubmit="GuardarUsuarioAsync">
+                            <DataAnnotationsValidator />
+
+                            <!-- Nombre -->
+                            <div class="mb-3">
+                                <label for="nombre" class="form-label fw-bold">Nombre Completo <span class="text-danger">*</span></label>
+                                <InputText id="nombre" class="form-control" @bind-Value="usuarioModel.Nombre" placeholder="Ej. Juan Pérez" />
+                                <ValidationMessage For="@(() => usuarioModel.Nombre)" class="text-danger small" />
+                            </div>
+
+                            <!-- RNE / Identificación -->
+                            <div class="mb-3">
+                                <label for="rne" class="form-label fw-bold">RNE / Cédula / Documento <span class="text-danger">*</span></label>
+                                <InputText id="rne" class="form-control" @bind-Value="usuarioModel.Rne" placeholder="Ej. 40212345678" />
+                                <ValidationMessage For="@(() => usuarioModel.Rne)" class="text-danger small" />
+                            </div>
+
+                            <!-- Teléfono -->
+                            <div class="mb-3">
+                                <label for="telefono" class="form-label fw-bold">Teléfono <span class="text-danger">*</span></label>
+                                <InputText id="telefono" class="form-control" @bind-Value="usuarioModel.Telefono" placeholder="Ej. 8095551234" />
+                                <ValidationMessage For="@(() => usuarioModel.Telefono)" class="text-danger small" />
+                            </div>
+
+                            <!-- Correo -->
+                            <div class="mb-3">
+                                <label for="correo" class="form-label fw-bold">Correo Electrónico <span class="text-danger">*</span></label>
+                                <InputText id="correo" type="email" class="form-control" @bind-Value="usuarioModel.Correo" placeholder="nombre@correo.com" />
+                                <ValidationMessage For="@(() => usuarioModel.Correo)" class="text-danger small" />
+                            </div>
+
+                            <!-- Contraseña -->
+                            <div class="mb-3">
+                                <label for="contrasena" class="form-label fw-bold">Contraseña <span class="text-danger">*</span></label>
+                                <InputText id="contrasena" type="password" class="form-control" @bind-Value="usuarioModel.Contrasena" placeholder="••••••••" />
+                                <ValidationMessage For="@(() => usuarioModel.Contrasena)" class="text-danger small" />
+                            </div>
+
+                            <!-- Rol -->
+                            <div class="mb-3">
+                                <label for="rol" class="form-label fw-bold">Rol <span class="text-danger">*</span></label>
+                                <InputSelect id="rol" class="form-select" @bind-Value="usuarioModel.RolId">
+                                    <option value="0">-- Selecciona un rol --</option>
+                                    @foreach (var rol in roles)
+                                    {
+                                        <option value="@rol.RolId">@rol.Nombre</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => usuarioModel.RolId)" class="text-danger small" />
+                            </div>
+
+                            <!-- Estado Activo -->
+                            <div class="form-check form-switch mb-4">
+                                <InputCheckbox id="esActivo" class="form-check-input" @bind-Value="usuarioModel.EsActivo" />
+                                <label class="form-check-label" for="esActivo">Usuario Activo</label>
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg" disabled="@isSaving">
+                                    @if (isSaving)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                        <span>Guardando...</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-save me-2"></i>
+                                        <span>Registrar Usuario</span>
+                                    }
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="LimpiarFormulario" disabled="@isSaving">
+                                    Limpiar
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private UsuarioCreacionModel usuarioModel = new();
+    private List<RolOption> roles = new();
+    private bool isLoadingRoles = true;
+    private bool isSaving = false;
+    private string? message;
+    private bool hasError = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarRolesAsync();
+    }
+
+    private async Task CargarRolesAsync()
+    {
+        isLoadingRoles = true;
+        try
+        {
+            var rolesApi = await Http.GetFromJsonAsync<List<RolOption>>("api/Role");
+            if (rolesApi != null && rolesApi.Any())
+            {
+                roles = rolesApi;
+            }
+            else
+            {
+                // Fallback por si la base de datos o el endpoint no tiene roles cargados
+                roles = new List<RolOption>
+                {
+                    new(1, "Administrador"),
+                    new(2, "Operador"),
+                    new(3, "Usuario")
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            // Fallback con los roles estándar del sistema si no conecta con api/Role
+            roles = new List<RolOption>
+            {
+                new(1, "Administrador"),
+                new(2, "Operador"),
+                new(3, "Usuario")
+            };
+            message = "No se pudieron obtener los roles dinámicamente desde la API. Se cargaron los roles por defecto.";
+            hasError = false;
+        }
+        finally
+        {
+            isLoadingRoles = false;
+        }
+    }
+
+    private async Task GuardarUsuarioAsync()
+    {
+        if (usuarioModel.RolId <= 0)
+        {
+            message = "Por favor seleccione un rol válido.";
+            hasError = true;
+            return;
+        }
+
+        isSaving = true;
+        message = null;
+
+        try
+        {
+            var body = new
+            {
+                usuarioModel.RolId,
+                usuarioModel.Nombre,
+                usuarioModel.Rne,
+                usuarioModel.Telefono,
+                usuarioModel.Correo,
+                usuarioModel.Contrasena,
+                usuarioModel.EsActivo
+            };
+
+            using var response = await Http.PostAsJsonAsync("api/Usuario", body);
+
+            if (response.IsSuccessStatusCode)
+            {
+                message = $"¡Usuario '{usuarioModel.Nombre}' registrado exitosamente!";
+                hasError = false;
+                LimpiarFormulario();
+            }
+            else
+            {
+                var errorText = await response.Content.ReadAsStringAsync();
+                message = $"La API rechazó el registro ({(int)response.StatusCode}): {errorText}";
+                hasError = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Error de conexión con la API: {ex.Message}";
+            hasError = true;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void LimpiarFormulario()
+    {
+        usuarioModel = new UsuarioCreacionModel();
+    }
+
+    public sealed class UsuarioCreacionModel
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio")]
+        [StringLength(100, ErrorMessage = "El nombre no puede exceder los 100 caracteres")]
+        public string Nombre { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "El RNE / Documento es obligatorio")]
+        [StringLength(20, ErrorMessage = "El RNE no puede exceder los 20 caracteres")]
+        public string Rne { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "El teléfono es obligatorio")]
+        [Phone(ErrorMessage = "Formato de teléfono no válido")]
+        [StringLength(15, ErrorMessage = "El teléfono no puede exceder los 15 caracteres")]
+        public string Telefono { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "El correo es obligatorio")]
+        [EmailAddress(ErrorMessage = "Formato de correo no válido")]
+        [StringLength(100, ErrorMessage = "El correo no puede exceder los 100 caracteres")]
+        public string Correo { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "La contraseña es obligatoria")]
+        [StringLength(255, MinimumLength = 4, ErrorMessage = "La contraseña debe tener al menos 4 caracteres")]
+        public string Contrasena { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Debe seleccionar un rol válido")]
+        public int RolId { get; set; } = 0;
+
+        public bool EsActivo { get; set; } = true;
+    }
+
+    public sealed record RolOption(int RolId, string Nombre);
+}

@@ -1,0 +1,368 @@
+﻿@page "/ver-disponibilidad"
+@rendermode InteractiveWebAssembly
+@inject HttpClient Http
+
+<PageTitle>Ver Disponibilidad</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1 text-primary"><i class="bi bi-grid-3x3-gap-fill me-2"></i>Disponibilidad del Parqueo</h2>
+            <p class="text-muted mb-0">Estado en tiempo real de los espacios de estacionamiento por nivel.</p>
+        </div>
+        <div>
+            <button class="btn btn-outline-primary" @onclick="CargarDatosAsync" disabled="@isLoading">
+                @if (isLoading)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    <span>Actualizando...</span>
+                }
+                else
+                {
+                    <i class="bi bi-arrow-clockwise me-1"></i>
+                    <span>Refrescar</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = null" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Tarjetas de Resumen General -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="card-subtitle text-white-50">Capacidad Total</h6>
+                    <h2 class="card-title fw-bold my-2">@TotalEspacios</h2>
+                    <small>Espacios registrados</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-success text-white">
+                <div class="card-body">
+                    <h6 class="card-subtitle text-white-50">Disponibles</h6>
+                    <h2 class="card-title fw-bold my-2">@TotalDisponibles</h2>
+                    <small>@(TotalEspacios > 0 ? (((double)TotalDisponibles / TotalEspacios * 100).ToString("F1")) : "0")% libre</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-danger text-white">
+                <div class="card-body">
+                    <h6 class="card-subtitle text-white-50">Ocupados</h6>
+                    <h2 class="card-title fw-bold my-2">@TotalOcupados</h2>
+                    <small>@(TotalEspacios > 0 ? (((double)TotalOcupados / TotalEspacios * 100).ToString("F1")) : "0")% en uso</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-warning text-dark">
+                <div class="card-body">
+                    <h6 class="card-subtitle text-muted">Reservados</h6>
+                    <h2 class="card-title fw-bold my-2">@TotalReservados</h2>
+                    <small>En espera de ingreso</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros y Leyenda -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-semibold">Filtrar por Nivel:</span>
+                <select class="form-select form-select-sm w-auto" @bind="nivelSeleccionado">
+                    <option value="0">Todos los niveles</option>
+                    @foreach (var nivel in niveles)
+                    {
+                        <option value="@nivel.Id">@nivel.Nombre</option>
+                    }
+                </select>
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 align-items-center small">
+                <span class="badge bg-success px-3 py-2 text-white">
+                    <i class="bi bi-check-circle me-1"></i> Disponible
+                </span>
+                <span class="badge bg-danger px-3 py-2 text-white">
+                    <i class="bi bi-x-circle me-1"></i> Ocupado
+                </span>
+                <span class="badge bg-warning text-dark px-3 py-2">
+                    <i class="bi bi-clock me-1"></i> Reservado
+                </span>
+            </div>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando espacios...</span>
+            </div>
+            <p class="mt-2 text-muted">Consultando disponibilidad desde la API...</p>
+        </div>
+    }
+    else if (!niveles.Any())
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-inbox fs-1 text-muted"></i>
+            <p class="mt-2 text-muted">No se encontraron espacios ni niveles registrados en el sistema.</p>
+        </div>
+    }
+    else
+    {
+        <!-- Cuadrícula de Espacios -->
+        @foreach (var nivel in NivelesFiltrados)
+        {
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold text-dark">
+                        <i class="bi bi-layers text-secondary me-2"></i>@nivel.Nombre
+                    </h5>
+                    <div>
+                        <span class="badge bg-light text-dark border me-1">Total: @nivel.Espacios.Count</span>
+                        <span class="badge bg-success-subtle text-success border border-success me-1">
+                            Libres: @nivel.Espacios.Count(e => e.Estado == EstadoEspacio.Disponible)
+                        </span>
+                        <span class="badge bg-danger-subtle text-danger border border-danger me-1">
+                            Ocupados: @nivel.Espacios.Count(e => e.Estado == EstadoEspacio.Ocupado)
+                        </span>
+                        <span class="badge bg-warning-subtle text-warning border border-warning">
+                            Reservados: @nivel.Espacios.Count(e => e.Estado == EstadoEspacio.Reservado)
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                        @foreach (var espacio in nivel.Espacios)
+                        {
+                            <div class="col">
+                                <div class="card h-100 text-center border-2 shadow-sm @GetCardStyle(espacio.Estado)">
+                                    <div class="card-body p-3">
+                                        <div class="fs-1 mb-1">
+                                            <i class="@GetIconStyle(espacio.Estado)"></i>
+                                        </div>
+                                        <h6 class="fw-bold mb-1">@espacio.Codigo</h6>
+                                        <span class="badge @GetBadgeStyle(espacio.Estado)">
+                                            @espacio.Estado.ToString()
+                                        </span>
+                                        @if (!string.IsNullOrEmpty(espacio.PlacaVehiculo))
+                                        {
+                                            <div class="text-muted small mt-2">
+                                                <i class="bi bi-car-front"></i> @espacio.PlacaVehiculo
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private int nivelSeleccionado = 0;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    public enum EstadoEspacio
+    {
+        Disponible,
+        Ocupado,
+        Reservado
+    }
+
+    public class EspacioModel
+    {
+        public int Id { get; set; }
+        public string Codigo { get; set; } = string.Empty;
+        public EstadoEspacio Estado { get; set; }
+        public string? PlacaVehiculo { get; set; }
+    }
+
+    public class NivelModel
+    {
+        public int Id { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public List<EspacioModel> Espacios { get; set; } = new();
+    }
+
+    private List<NivelModel> niveles = new();
+
+    private IEnumerable<NivelModel> NivelesFiltrados =>
+        nivelSeleccionado == 0 ? niveles : niveles.Where(n => n.Id == nivelSeleccionado);
+
+    private int TotalEspacios => niveles.Sum(n => n.Espacios.Count);
+    private int TotalDisponibles => niveles.Sum(n => n.Espacios.Count(e => e.Estado == EstadoEspacio.Disponible));
+    private int TotalOcupados => niveles.Sum(n => n.Espacios.Count(e => e.Estado == EstadoEspacio.Ocupado));
+    private int TotalReservados => niveles.Sum(n => n.Espacios.Count(e => e.Estado == EstadoEspacio.Reservado));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatosAsync();
+    }
+
+    private async Task CargarDatosAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            // Consultamos en paralelo los estacionamientos, niveles, entradas activas y reservaciones
+            var estacionamientosTask = Http.GetFromJsonAsync<List<EstacionamientoApiDto>>("api/Estacionamiento");
+            var nivelesTask = Http.GetFromJsonAsync<List<NivelApiDto>>("api/Nivele");
+            var entradasTask = Http.GetFromJsonAsync<List<EntradaApiDto>>("api/Entrada");
+            var reservacionesTask = Http.GetFromJsonAsync<List<ReservacionApiDto>>("api/Reservacione");
+
+            await Task.WhenAll(estacionamientosTask, nivelesTask, entradasTask, reservacionesTask);
+
+            var listaEstacionamientos = estacionamientosTask.Result ?? [];
+            var listaNiveles = nivelesTask.Result ?? [];
+            var listaEntradas = entradasTask.Result ?? [];
+            var listaReservaciones = reservacionesTask.Result ?? [];
+
+            // Diccionario de entradas activas por EspacioId (Estado == true)
+            var entradasActivas = listaEntradas
+                .Where(e => e.Estado ?? false)
+                .GroupBy(e => e.EspacioId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // Conjunto de espacios con reservación
+            var espaciosReservados = listaReservaciones
+                .Select(r => r.EspacioId)
+                .ToHashSet();
+
+            // Mapeo por niveles
+            var diccionarioNiveles = listaNiveles.ToDictionary(
+                n => n.NivelId,
+                n => string.IsNullOrWhiteSpace(n.Nombre) ? $"Nivel {n.NivelId}" : n.Nombre);
+
+            var nuevosNiveles = new List<NivelModel>();
+
+            var gruposPorNivel = listaEstacionamientos
+                .GroupBy(e => e.NivelId)
+                .OrderBy(g => g.Key);
+
+            foreach (var grupo in gruposPorNivel)
+            {
+                var nivelId = grupo.Key;
+                var nombreNivel = diccionarioNiveles.TryGetValue(nivelId, out var nombre)
+                    ? nombre
+                    : $"Nivel {nivelId}";
+
+                var nivelModel = new NivelModel
+                {
+                    Id = nivelId,
+                    Nombre = nombreNivel
+                };
+
+                foreach (var item in grupo.OrderBy(e => e.EstacionamientoId))
+                {
+                    EstadoEspacio estado;
+                    string? placa = null;
+
+                    if (entradasActivas.TryGetValue(item.EstacionamientoId, out var entrada))
+                    {
+                        estado = EstadoEspacio.Ocupado;
+                        placa = entrada.Placa;
+                    }
+                    else if (espaciosReservados.Contains(item.EstacionamientoId))
+                    {
+                        estado = EstadoEspacio.Reservado;
+                    }
+                    else
+                    {
+                        estado = EstadoEspacio.Disponible;
+                    }
+
+                    nivelModel.Espacios.Add(new EspacioModel
+                    {
+                        Id = item.EstacionamientoId,
+                        Codigo = $"E-{item.EstacionamientoId}",
+                        Estado = estado,
+                        PlacaVehiculo = placa
+                    });
+                }
+
+                nuevosNiveles.Add(nivelModel);
+            }
+
+            niveles = nuevosNiveles;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"No se pudo cargar la disponibilidad desde la API: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetCardStyle(EstadoEspacio estado) => estado switch
+    {
+        EstadoEspacio.Disponible => "border-success bg-light",
+        EstadoEspacio.Ocupado => "border-danger bg-danger-subtle",
+        EstadoEspacio.Reservado => "border-warning bg-warning-subtle",
+        _ => "border-secondary"
+    };
+
+    private string GetBadgeStyle(EstadoEspacio estado) => estado switch
+    {
+        EstadoEspacio.Disponible => "bg-success text-white",
+        EstadoEspacio.Ocupado => "bg-danger text-white",
+        EstadoEspacio.Reservado => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    private string GetIconStyle(EstadoEspacio estado) => estado switch
+    {
+        EstadoEspacio.Disponible => "bi bi-check-circle-fill text-success",
+        EstadoEspacio.Ocupado => "bi bi-car-front-fill text-danger",
+        EstadoEspacio.Reservado => "bi bi-clock-fill text-warning",
+        _ => "bi bi-question-circle text-muted"
+    };
+
+    private sealed class EstacionamientoApiDto
+    {
+        public int EstacionamientoId { get; set; }
+        public int NivelId { get; set; }
+        public bool? Estado { get; set; }
+    }
+
+    private sealed class NivelApiDto
+    {
+        public int NivelId { get; set; }
+        public string? Nombre { get; set; }
+        public int? Capacidad { get; set; }
+    }
+
+    private sealed class EntradaApiDto
+    {
+        public int EntradaId { get; set; }
+        public int EspacioId { get; set; }
+        public string Placa { get; set; } = string.Empty;
+        public bool? Estado { get; set; }
+    }
+
+    private sealed class ReservacionApiDto
+    {
+        public int ReservacionId { get; set; }
+        public int EspacioId { get; set; }
+        public int UsuarioId { get; set; }
+    }
+}

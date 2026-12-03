@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using System.Text.Json.Serialization;
 using UP.Application.Service;
 using UP.Infrastructure.Context;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+var connectionString = builder.Configuration.GetConnectionString("AzureConnection");
 
-builder.Services.AddControllers();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("BlazorClient", policy =>
@@ -19,13 +19,31 @@ builder.Services.AddCors(options =>
             .Cast<string>()
             .ToArray();
 
-        policy.WithOrigins(corsOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+        if (corsOrigins.Length > 0)
+        {
+            policy.WithOrigins(corsOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
+        else
+        {
+            policy.AllowAnyOrigin()
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
     });
 });
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+    });
+
+builder.Services.AddOpenApi();
+
 builder.Services.AddDbContextFactory<P4rquingContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("AzureConnection")));
+    options.UseSqlServer(connectionString));
 
 builder.Services.AddScoped<EntradaSrv>();
 builder.Services.AddScoped<SalidaSrv>();
@@ -38,18 +56,14 @@ builder.Services.AddScoped<TiposVehiculoSrv>();
 builder.Services.AddScoped<TransaccioneSrv>();
 builder.Services.AddScoped<UsuarioSrv>();
 builder.Services.AddScoped<VehiculoSrv>();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 app.MapOpenApi();
 app.MapScalarApiReference();
 
 app.UseHttpsRedirection();
 app.UseCors("BlazorClient");
-
 app.UseAuthorization();
 
 app.MapControllers();

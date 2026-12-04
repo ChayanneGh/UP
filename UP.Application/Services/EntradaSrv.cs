@@ -43,7 +43,7 @@ public class EntradaSrv(IDbContextFactory<UPContext> contextFactory) : IGenericR
     // ==========================================
     // Legacy / Direct Methods (Used by Controllers)
     // ==========================================
-    public async Task<bool> Create(Entrada entrada)
+    public virtual async Task<bool> Create(Entrada entrada)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Entradas.Add(entrada);
@@ -56,13 +56,13 @@ public class EntradaSrv(IDbContextFactory<UPContext> contextFactory) : IGenericR
         return await contexto.Entradas.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Entrada?> ReadOne(int Id)
+    public virtual async Task<Entrada?> ReadOne(int Id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Entradas.AsNoTracking().FirstOrDefaultAsync(e => e.EntradaId == Id);
     }
 
-    public async Task<bool> Update(int Id, Entrada entrada)
+    public virtual async Task<bool> Update(int Id, Entrada entrada)
     {
         if (Id != entrada.EntradaId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -70,7 +70,7 @@ public class EntradaSrv(IDbContextFactory<UPContext> contextFactory) : IGenericR
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int Id)
+    public virtual async Task<bool> Delete(int Id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var entrada = await contexto.Entradas.FirstOrDefaultAsync(e => e.EntradaId == Id);

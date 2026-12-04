@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using UP.Application.Service;
+using UP.Application.Services;
 using UP.Infrastructure.Context;
 using UP.Infrastructure.Entities;
 using Xunit;

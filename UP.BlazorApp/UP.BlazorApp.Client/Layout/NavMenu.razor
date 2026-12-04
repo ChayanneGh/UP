@@ -1,6 +1,6 @@
 ﻿<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">UP.BlazorApp</a>
+        <a class="navbar-brand" href="/" >UP.BlazorApp</a>
     </div>
 </div>
 
@@ -8,9 +8,10 @@
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
     <nav class="nav flex-column">
+
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+            <NavLink class="nav-link" href="registra-salida">
+                <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> Registra Salida
             </NavLink>
         </div>
 
@@ -21,8 +22,14 @@
         </div>
 
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
+            <NavLink class="nav-link" href="crear-usuario">
+                <span class="bi bi-person-plus-fill-nav-menu" aria-hidden="true"></span> Crear Usuario
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="genera-reportes">
+                <span class="bi bi-file-earmark-bar-graph-nav-menu" aria-hidden="true"></span> Generar Reportes
             </NavLink>
         </div>
     </nav>

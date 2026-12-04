@@ -23,7 +23,7 @@ public class CajaController(IDbContextFactory<UPContext> contextFactory) : Contr
 
     public record ReservacionResponse(int ReservacionId, int EspacioId, int UsuarioId, string UsuarioNombre);
 
-    public record EntradaRequest(string Placa, int EspacioId);
+    public record EntradaRequest(string Placa, int EspacioId, int? UsuarioId = null);
 
     public record EntradaResponse(int EntradaId, string Placa, int EspacioId);
 
@@ -142,6 +142,19 @@ public class CajaController(IDbContextFactory<UPContext> contextFactory) : Contr
         if (vehiculo is null)
             return BadRequest(new { mensaje = $"La placa '{placa}' no está registrada en el sistema." });
 
+        var usuarioAsignado = vehiculo.PropietarioId;
+
+        if (request.UsuarioId is > 0)
+        {
+            var usuarioExiste = await db.Usuarios
+                .AnyAsync(u => u.UsuarioId == request.UsuarioId.Value && (u.EsActivo ?? true));
+
+            if (!usuarioExiste)
+                return BadRequest(new { mensaje = $"El usuario {request.UsuarioId} no existe o está inactivo." });
+
+            usuarioAsignado = request.UsuarioId.Value;
+        }
+
         var espacioExiste = await db.Estacionamientos
             .AnyAsync(e => e.EstacionamientoId == request.EspacioId && (e.Estado ?? true));
 
@@ -164,7 +177,7 @@ public class CajaController(IDbContextFactory<UPContext> contextFactory) : Contr
         {
             HoraEntrada = DateTime.Now,
             EspacioId = request.EspacioId,
-            UsuarioId = vehiculo.PropietarioId,
+            UsuarioId = usuarioAsignado,
             Placa = placa,
             Estado = true
         };

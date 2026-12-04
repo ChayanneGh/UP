@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UP.Application.Services;
+using UP.Api.DTOs;
 using UP.Infrastructure.Entities;
 
 namespace UP.Api.Controllers;
@@ -10,11 +11,12 @@ namespace UP.Api.Controllers;
 public class EntradaController(EntradaSrv entradaSrv) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Post([FromBody] Entrada entrada)
+    public async Task<IActionResult> Post([FromBody] EntradaDto entrada)
     {
-        if (!await entradaSrv.Create(entrada)) return NotFound();
+        var entity = entrada.ToEntity();
+        if (!await entradaSrv.Create(entity)) return NotFound();
 
-        return Ok();
+        return CreatedAtAction(nameof(GetById), new { EntradaId = entity.EntradaId }, entity.ToDto());
     }
 
     [HttpGet]
@@ -24,7 +26,7 @@ public class EntradaController(EntradaSrv entradaSrv) : ControllerBase
 
         if (Lista is null) return NotFound();
 
-        return Ok(Lista);
+        return Ok(Lista.Select(entrada => entrada.ToDto()));
     }
 
     [HttpGet("{EntradaId}")]
@@ -34,7 +36,7 @@ public class EntradaController(EntradaSrv entradaSrv) : ControllerBase
 
         if (entrada is null) return NotFound();
 
-        return Ok(entrada);
+        return Ok(entrada.ToDto());
     }
 
     [HttpDelete("{EntradaId}")]
@@ -46,9 +48,9 @@ public class EntradaController(EntradaSrv entradaSrv) : ControllerBase
     }
 
     [HttpPut("{EntradaId}")]
-    public async Task<IActionResult> Put(int EntradaId, [FromBody] Entrada entrada)
+    public async Task<IActionResult> Put(int EntradaId, [FromBody] EntradaDto entrada)
     {
-        if (!await entradaSrv.Update(EntradaId, entrada)) return NotFound();
+        if (!await entradaSrv.Update(EntradaId, entrada.ToEntity())) return NotFound();
 
         return Ok();
     }

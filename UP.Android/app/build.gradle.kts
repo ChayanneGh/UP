@@ -4,14 +4,14 @@ plugins {
 }
 
 android {
-    namespace = "com.example.upandroid"
+    namespace = "com.up.android"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.upandroid"
-        minSdk = 24
+        applicationId = "com.up.android"
+        minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -51,14 +51,4 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-}
-
-dependencies {
-    //Retrofit y convertidor Gson
-    implementation("com.squareup.retrofit2:retrofit:3.0.0")
-    implementation("com.squareup.retrofit2:converter-gson:3.0.0")
-
-    // Corrutinas para llamadas asíncronas
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
 }

@@ -28,7 +28,7 @@ public class NiveleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRe
 
     public async Task DeleteAsync(int id) => await Delete(id);
 
-    public async Task<bool> Create(Nivele nivel)
+    public virtual async Task<bool> Create(Nivele nivel)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Niveles.Add(nivel);
@@ -41,13 +41,13 @@ public class NiveleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRe
         return await contexto.Niveles.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Nivele?> ReadOne(int id)
+    public virtual async Task<Nivele?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Niveles.AsNoTracking().FirstOrDefaultAsync(e => e.NivelId == id);
     }
 
-    public async Task<bool> Update(int id, Nivele nivel)
+    public virtual async Task<bool> Update(int id, Nivele nivel)
     {
         if (id != nivel.NivelId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -55,7 +55,7 @@ public class NiveleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRe
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var nivel = await contexto.Niveles.FirstOrDefaultAsync(e => e.NivelId == id);

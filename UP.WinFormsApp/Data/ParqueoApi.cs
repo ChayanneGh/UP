@@ -69,6 +69,7 @@ internal sealed class ApiEntrada
 {
     public int EntradaId { get; set; }
     public DateTime? HoraEntrada { get; set; }
+    [JsonPropertyName("estacionamientoId")]
     public int EspacioId { get; set; }
     public int UsuarioId { get; set; }
     public string Placa { get; set; } = string.Empty;
@@ -78,6 +79,7 @@ internal sealed class ApiEntrada
 internal sealed class ApiReservacion
 {
     public int ReservacionId { get; set; }
+    [JsonPropertyName("estacionamientoId")]
     public int EspacioId { get; set; }
     public int UsuarioId { get; set; }
 }
@@ -207,7 +209,7 @@ public static class ParqueoApi
         {
             entradaId = 0,
             horaEntrada = DateTime.Now,
-            espacioId,
+            estacionamientoId = espacioId,
             usuarioId = usuarioId > 0 ? usuarioId : 1,
             placa = placa.Trim().ToUpperInvariant(),
             estado = true
@@ -256,7 +258,7 @@ public static class ParqueoApi
 
         // Marcar entrada como inactiva
         using var entradaResp = await Cliente.PutAsJsonAsync($"api/Entrada/{entrada.EntradaId}",
-            new { entrada.EntradaId, entrada.HoraEntrada, entrada.EspacioId,
+            new { entrada.EntradaId, entrada.HoraEntrada, estacionamientoId = entrada.EspacioId,
                   entrada.UsuarioId, entrada.Placa, estado = false });
         // No propagamos error del PUT; la salida ya fue creada.
 

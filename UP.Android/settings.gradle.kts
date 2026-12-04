@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "UP.Android"
 include(":app")
+ 

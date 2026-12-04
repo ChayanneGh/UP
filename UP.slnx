@@ -3,8 +3,8 @@
     <File Path="Monorepo.json" />
   </Folder>
   <Folder Name="/Solution Items/">
+    <File Path="identidad_de_marca_ultimate_parking_up.md" />
     <File Path="README.md" />
-    <File Path="Android-Client-API.md" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="UP.Api/UP.Api.csproj" />
@@ -12,6 +12,7 @@
     <Project Path="UP.BlazorApp/UP.BlazorApp.Client/UP.BlazorApp.Client.csproj" Id="9a64d410-f28e-4569-9312-4625c5dd8260" />
     <Project Path="UP.BlazorApp/UP.BlazorApp/UP.BlazorApp.csproj" Id="2badea98-ac18-4822-b8c7-ae0922f2d258" />
     <Project Path="UP.Infrastructure/UP.Infrastructure.csproj" />
+    <Project Path="UP.WinFormsApp/UP.WinFormsApp.csproj" />
   </Folder>
   <Folder Name="/src/UP.Android/">
     <File Path="UP.Android/build.gradle.kts" />

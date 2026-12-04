@@ -1,6 +1,12 @@
 ﻿<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">UP.BlazorApp</a>
+        <a class="navbar-brand d-flex align-items-center gap-2" href="">
+            <span class="brand-mark" aria-hidden="true">UP</span>
+            <span>
+                <strong>Ultimate Parking</strong>
+                <small class="d-block brand-subtitle">Gestión inteligente</small>
+            </span>
+        </a>
     </div>
 </div>
 
@@ -9,32 +15,26 @@
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
     <nav class="nav flex-column">
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
             <NavLink class="nav-link" href="registra-salida">
-                <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> Registra Salida
+                <i class="bi bi-box-arrow-right nav-icon" aria-hidden="true"></i> Registrar salida
             </NavLink>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="ver-disponibilidad">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Ver Disponibilidad
+                <i class="bi bi-grid-3x3-gap-fill nav-icon" aria-hidden="true"></i> Disponibilidad
             </NavLink>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="crear-usuario">
-                <span class="bi bi-person-plus-fill-nav-menu" aria-hidden="true"></span> Crear Usuario
+                <i class="bi bi-person-plus-fill nav-icon" aria-hidden="true"></i> Crear usuario
             </NavLink>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="genera-reportes">
-                <span class="bi bi-file-earmark-bar-graph-nav-menu" aria-hidden="true"></span> Generar Reportes
+                <i class="bi bi-file-earmark-bar-graph-fill nav-icon" aria-hidden="true"></i> Generar reportes
             </NavLink>
         </div>
     </nav>

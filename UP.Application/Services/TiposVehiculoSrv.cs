@@ -28,7 +28,7 @@ public class TiposVehiculoSrv(IDbContextFactory<UPContext> contextFactory) : IGe
 
     public async Task DeleteAsync(int id) => await Delete(id);
 
-    public async Task<bool> Create(TiposVehiculo tiposVehiculo)
+    public virtual async Task<bool> Create(TiposVehiculo tiposVehiculo)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.TiposVehiculos.Add(tiposVehiculo);
@@ -41,13 +41,13 @@ public class TiposVehiculoSrv(IDbContextFactory<UPContext> contextFactory) : IGe
         return await contexto.TiposVehiculos.AsNoTracking().ToListAsync();
     }
 
-    public async Task<TiposVehiculo?> ReadOne(int id)
+    public virtual async Task<TiposVehiculo?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.TiposVehiculos.AsNoTracking().FirstOrDefaultAsync(e => e.TipoVehiculoId == id);
     }
 
-    public async Task<bool> Update(int id, TiposVehiculo tiposVehiculo)
+    public virtual async Task<bool> Update(int id, TiposVehiculo tiposVehiculo)
     {
         if (id != tiposVehiculo.TipoVehiculoId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -55,7 +55,7 @@ public class TiposVehiculoSrv(IDbContextFactory<UPContext> contextFactory) : IGe
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var tiposVehiculo = await contexto.TiposVehiculos.FirstOrDefaultAsync(e => e.TipoVehiculoId == id);

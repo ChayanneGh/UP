@@ -28,7 +28,7 @@ public class RoleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRepo
 
     public async Task DeleteAsync(int id) => await Delete(id);
 
-    public async Task<bool> Create(Role role)
+    public virtual async Task<bool> Create(Role role)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Roles.Add(role);
@@ -41,13 +41,13 @@ public class RoleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRepo
         return await contexto.Roles.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Role?> ReadOne(int id)
+    public virtual async Task<Role?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Roles.AsNoTracking().FirstOrDefaultAsync(e => e.RolId == id);
     }
 
-    public async Task<bool> Update(int id, Role role)
+    public virtual async Task<bool> Update(int id, Role role)
     {
         if (id != role.RolId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -55,7 +55,7 @@ public class RoleSrv(IDbContextFactory<UPContext> contextFactory) : IGenericRepo
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var role = await contexto.Roles.FirstOrDefaultAsync(e => e.RolId == id);

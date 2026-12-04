@@ -31,12 +31,8 @@
             listBox1 = new ListBox();
             label1 = new Label();
             groupBox1 = new GroupBox();
-            labelPlaca = new Label();
             textBox2 = new TextBox();
-            labelUsuario = new Label();
-            comboBoxUsuario = new ComboBox();
-            labelEspacio = new Label();
-            comboBoxEspacio = new ComboBox();
+            textBox1 = new TextBox();
             button1 = new Button();
             groupBox2 = new GroupBox();
             groupBox3 = new GroupBox();
@@ -72,84 +68,39 @@
             // 
             // groupBox1
             // 
-            groupBox1.Controls.Add(labelPlaca);
             groupBox1.Controls.Add(textBox2);
-            groupBox1.Controls.Add(labelUsuario);
-            groupBox1.Controls.Add(comboBoxUsuario);
-            groupBox1.Controls.Add(labelEspacio);
-            groupBox1.Controls.Add(comboBoxEspacio);
+            groupBox1.Controls.Add(textBox1);
             groupBox1.Controls.Add(button1);
-            groupBox1.Location = new Point(24, 235);
+            groupBox1.Location = new Point(24, 225);
             groupBox1.Name = "groupBox1";
-            groupBox1.Size = new Size(432, 290);
+            groupBox1.Size = new Size(432, 213);
             groupBox1.TabIndex = 2;
             groupBox1.TabStop = false;
-            groupBox1.Text = "Registrar entrada";
+            groupBox1.Text = "Registra entrada";
             groupBox1.Enter += groupBox1_Enter;
-            // 
-            // labelPlaca
-            // 
-            labelPlaca.AutoSize = true;
-            labelPlaca.Location = new Point(20, 30);
-            labelPlaca.Name = "labelPlaca";
-            labelPlaca.Size = new Size(53, 25);
-            labelPlaca.TabIndex = 0;
-            labelPlaca.Text = "Placa";
             // 
             // textBox2
             // 
-            textBox2.Location = new Point(20, 58);
+            textBox2.Location = new Point(54, 69);
             textBox2.Name = "textBox2";
-            textBox2.PlaceholderText = "Ej. A123456";
-            textBox2.Size = new Size(390, 31);
-            textBox2.TabIndex = 1;
+            textBox2.Size = new Size(150, 31);
+            textBox2.TabIndex = 2;
             // 
-            // labelUsuario
+            // textBox1
             // 
-            labelUsuario.AutoSize = true;
-            labelUsuario.Location = new Point(20, 97);
-            labelUsuario.Name = "labelUsuario";
-            labelUsuario.Size = new Size(72, 25);
-            labelUsuario.TabIndex = 2;
-            labelUsuario.Text = "Usuario";
-            // 
-            // comboBoxUsuario
-            // 
-            comboBoxUsuario.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxUsuario.FormattingEnabled = true;
-            comboBoxUsuario.Location = new Point(20, 125);
-            comboBoxUsuario.Name = "comboBoxUsuario";
-            comboBoxUsuario.Size = new Size(390, 33);
-            comboBoxUsuario.TabIndex = 3;
-            // 
-            // labelEspacio
-            // 
-            labelEspacio.AutoSize = true;
-            labelEspacio.Location = new Point(20, 166);
-            labelEspacio.Name = "labelEspacio";
-            labelEspacio.Size = new Size(71, 25);
-            labelEspacio.TabIndex = 4;
-            labelEspacio.Text = "Espacio";
-            // 
-            // comboBoxEspacio
-            // 
-            comboBoxEspacio.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxEspacio.FormattingEnabled = true;
-            comboBoxEspacio.Location = new Point(20, 194);
-            comboBoxEspacio.Name = "comboBoxEspacio";
-            comboBoxEspacio.Size = new Size(390, 33);
-            comboBoxEspacio.TabIndex = 5;
+            textBox1.Location = new Point(54, 106);
+            textBox1.Name = "textBox1";
+            textBox1.Size = new Size(150, 31);
+            textBox1.TabIndex = 1;
             // 
             // button1
             // 
-            button1.BackColor = Color.SeaGreen;
-            button1.ForeColor = Color.White;
-            button1.Location = new Point(20, 237);
+            button1.Location = new Point(70, 152);
             button1.Name = "button1";
-            button1.Size = new Size(180, 40);
-            button1.TabIndex = 6;
-            button1.Text = "Registrar entrada";
-            button1.UseVisualStyleBackColor = false;
+            button1.Size = new Size(112, 34);
+            button1.TabIndex = 0;
+            button1.Text = "Registra";
+            button1.UseVisualStyleBackColor = true;
             button1.Click += button1_Click;
             // 
             // groupBox2
@@ -234,7 +185,7 @@
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(938, 545);
+            ClientSize = new Size(938, 450);
             Controls.Add(groupBox4);
             Controls.Add(groupBox2);
             Controls.Add(groupBox3);
@@ -262,12 +213,8 @@
         private GroupBox groupBox4;
         private Button button1;
         private ListView listView1;
-        private Label labelPlaca;
         private TextBox textBox2;
-        private Label labelUsuario;
-        private ComboBox comboBoxUsuario;
-        private Label labelEspacio;
-        private ComboBox comboBoxEspacio;
+        private TextBox textBox1;
         private Button button2;
         private TextBox textBox3;
         private TextBox textBox4;

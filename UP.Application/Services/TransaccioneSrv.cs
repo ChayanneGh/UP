@@ -28,7 +28,7 @@ public class TransaccioneSrv(IDbContextFactory<UPContext> contextFactory) : IGen
 
     public async Task DeleteAsync(int id) => await Delete(id);
 
-    public async Task<bool> Create(Transaccione transaccion)
+    public virtual async Task<bool> Create(Transaccione transaccion)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         contexto.Transacciones.Add(transaccion);
@@ -41,13 +41,13 @@ public class TransaccioneSrv(IDbContextFactory<UPContext> contextFactory) : IGen
         return await contexto.Transacciones.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Transaccione?> ReadOne(int id)
+    public virtual async Task<Transaccione?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         return await contexto.Transacciones.AsNoTracking().FirstOrDefaultAsync(e => e.TransaccionId == id);
     }
 
-    public async Task<bool> Update(int id, Transaccione transaccion)
+    public virtual async Task<bool> Update(int id, Transaccione transaccion)
     {
         if (id != transaccion.TransaccionId) return false;
         await using var contexto = await contextFactory.CreateDbContextAsync();
@@ -55,7 +55,7 @@ public class TransaccioneSrv(IDbContextFactory<UPContext> contextFactory) : IGen
         return await contexto.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> Delete(int id)
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
         var transaccion = await contexto.Transacciones.FirstOrDefaultAsync(e => e.TransaccionId == id);

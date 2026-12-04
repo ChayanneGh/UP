@@ -28,7 +28,8 @@ namespace UP.WinFormsApp
             groupBox4.Text = "Confirma Reserva";
             label1.Visible = false; // el título del GroupBox ya dice "Disponibilidad"
 
-            textBox2.PlaceholderText = "Ej. A123456";
+            textBox2.PlaceholderText = "Placa";
+            textBox1.PlaceholderText = "ID del espacio";
             textBox3.PlaceholderText = "Placa";
 
             button2.Click += button2_Click;
@@ -51,6 +52,12 @@ namespace UP.WinFormsApp
                 button3.PerformClick();
             };
             textBox2.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                button1.PerformClick();
+            };
+            textBox1.KeyDown += (_, e) =>
             {
                 if (e.KeyCode != Keys.Enter) return;
                 e.SuppressKeyPress = true;
@@ -87,60 +94,6 @@ namespace UP.WinFormsApp
                     listBox1.Items.Add(texto);
                 }
 
-                // Cargar combo de Espacios disponibles
-                var espacioSeleccionado = (comboBoxEspacio.SelectedItem as ComboItem)?.Id ?? 0;
-                comboBoxEspacio.Items.Clear();
-                comboBoxEspacio.Items.Add(new ComboItem(0, "Selecciona un espacio"));
-                foreach (var espacio in espacios)
-                {
-                    var etiqueta = $"Espacio {espacio.EstacionamientoId} ({espacio.Nivel})";
-                    if (espacio.Reservado)
-                        etiqueta += " [Reservado]";
-                    comboBoxEspacio.Items.Add(new ComboItem(espacio.EstacionamientoId, etiqueta));
-                }
-                var idxEspacio = 0;
-                for (int i = 0; i < comboBoxEspacio.Items.Count; i++)
-                {
-                    if (comboBoxEspacio.Items[i] is ComboItem item && item.Id == espacioSeleccionado)
-                    {
-                        idxEspacio = i;
-                        break;
-                    }
-                }
-                comboBoxEspacio.SelectedIndex = idxEspacio;
-
-                // Cargar combo de Usuarios
-                try
-                {
-                    var usuarioSeleccionado = (comboBoxUsuario.SelectedItem as ComboItem)?.Id ?? 0;
-                    var usuarios = await ParqueoApi.ObtenerUsuariosAsync();
-                    comboBoxUsuario.Items.Clear();
-                    comboBoxUsuario.Items.Add(new ComboItem(0, "Selecciona un usuario"));
-                    foreach (var u in usuarios)
-                    {
-                        comboBoxUsuario.Items.Add(new ComboItem(u.UsuarioId, u.Nombre));
-                    }
-                    var idxUsuario = 0;
-                    for (int i = 0; i < comboBoxUsuario.Items.Count; i++)
-                    {
-                        if (comboBoxUsuario.Items[i] is ComboItem item && item.Id == usuarioSeleccionado)
-                        {
-                            idxUsuario = i;
-                            break;
-                        }
-                    }
-                    comboBoxUsuario.SelectedIndex = idxUsuario;
-                }
-                catch
-                {
-                    // Si la llamada a api/Usuario falla, nos aseguramos de que el combo tenga al menos la opción por defecto
-                    if (comboBoxUsuario.Items.Count == 0)
-                    {
-                        comboBoxUsuario.Items.Add(new ComboItem(0, "Selecciona un usuario"));
-                        comboBoxUsuario.SelectedIndex = 0;
-                    }
-                }
-
                 var reservas = await ParqueoApi.ObtenerReservacionesAsync();
                 listView1.Items.Clear();
                 foreach (var reserva in reservas)
@@ -163,11 +116,6 @@ namespace UP.WinFormsApp
             }
         }
 
-        private sealed record ComboItem(int Id, string Texto)
-        {
-            public override string ToString() => Texto;
-        }
-
         private void SetBusy(bool ocupado)
         {
             UseWaitCursor = ocupado;
@@ -176,30 +124,14 @@ namespace UP.WinFormsApp
             button3.Enabled = !ocupado;
         }
 
-        // Registra entrada: textBox2 = Placa, comboBoxUsuario = Usuario, comboBoxEspacio = Espacio
+        // Registra entrada: textBox2 = Placa, textBox1 = ID del espacio
         private async void button1_Click(object sender, EventArgs e)
         {
             var placa = textBox2.Text.Trim();
-            var usuarioId = (comboBoxUsuario.SelectedItem as ComboItem)?.Id ?? 0;
-            var espacioId = (comboBoxEspacio.SelectedItem as ComboItem)?.Id ?? 0;
 
-            if (string.IsNullOrWhiteSpace(placa))
+            if (!int.TryParse(textBox1.Text.Trim(), out var espacioId))
             {
-                MessageBox.Show(this, "Escriba la placa del vehículo.", "Registrar entrada",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (usuarioId <= 0)
-            {
-                MessageBox.Show(this, "Seleccione un usuario.", "Registrar entrada",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (espacioId <= 0)
-            {
-                MessageBox.Show(this, "Seleccione un espacio.", "Registrar entrada",
+                MessageBox.Show(this, "Escriba el ID numérico del espacio.", "Registrar entrada",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -207,16 +139,15 @@ namespace UP.WinFormsApp
             try
             {
                 SetBusy(true);
-                var entradaId = await ParqueoApi.RegistrarEntradaAsync(placa, espacioId, usuarioId);
+                var entradaId = await ParqueoApi.RegistrarEntradaAsync(placa, espacioId, _sesion.UsuarioId);
 
                 MessageBox.Show(this,
                     $"Entrada registrada correctamente.\n\n" +
-                    $"Placa: {placa.ToUpperInvariant()}\nUsuario: {((ComboItem)comboBoxUsuario.SelectedItem!).Texto}\nEspacio: {espacioId}",
+                    $"Entrada: {entradaId}\nPlaca: {placa.ToUpperInvariant()}\nEspacio: {espacioId}",
                     "Registrar entrada", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 textBox2.Clear();
-                if (comboBoxUsuario.Items.Count > 0) comboBoxUsuario.SelectedIndex = 0;
-                if (comboBoxEspacio.Items.Count > 0) comboBoxEspacio.SelectedIndex = 0;
+                textBox1.Clear();
                 await RefrescarAsync();
             }
             catch (Exception ex)
@@ -320,7 +251,7 @@ namespace UP.WinFormsApp
             try
             {
                 SetBusy(true);
-                var entradaId = await ParqueoApi.ConfirmarReservaAsync(reservacionId);
+                var entradaId = await ParqueoApi.ConfirmarReservaAsync(reservacionId, _sesion.UsuarioId);
 
                 MessageBox.Show(this,
                     $"Reservación confirmada.\nSe registró la entrada {entradaId}.",

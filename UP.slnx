@@ -1,13 +1,26 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
+    <File Path="Android-Client-API.md" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="UP.Api/UP.Api.csproj" />
     <Project Path="UP.Application/UP.Application.csproj" />
     <Project Path="UP.Infrastructure/UP.Infrastructure.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/">
+    <Project Path="Application.UniteTest/Application.UnitTests.csproj" Id="98623d86-8828-4306-8e31-b195b09fcfed" />
+    <Project Path="Tests/UP.Api.Tests/UP.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/UP.Android/">
+    <File Path="UP.Android/build.gradle.kts" />
+    <File Path="UP.Android/gradle.properties" />
+    <File Path="UP.Android/gradlew" />
+    <File Path="UP.Android/gradlew.bat" />
+    <File Path="UP.Android/local.properties" />
+    <File Path="UP.Android/settings.gradle.kts" />
+    <File Path="UP.Android/UP.slnx" />
+  </Folder>
   <Project Path="UP.BlazorApp/UP.BlazorApp.Client/UP.BlazorApp.Client.csproj" />
   <Project Path="UP.BlazorApp/UP.BlazorApp/UP.BlazorApp.csproj" />
   <Project Path="UP.WinFormsApp/UP.WinFormsApp.csproj" />

@@ -371,3 +371,8 @@ FodyWeavers.xsd
 /captures
 .externalNativeBuild
 .cxx
+
+# Archivos generados y configuracion local de UP.Android
+/UP.Android/.gradle/
+/UP.Android/.idea/
+/UP.Android/build/

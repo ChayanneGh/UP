@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject IJSRuntime JS
 
 <div class="page">
     <div class="sidebar">
@@ -7,7 +8,25 @@
 
     <main>
         <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            <div class="top-row-brand d-none d-sm-flex align-items-center gap-2">
+                <span class="brand-mark brand-mark-sm" aria-hidden="true">UP</span>
+                <span class="fw-semibold">Ultimate Parking</span>
+            </div>
+            <div class="top-row-actions">
+                <button class="theme-toggle" type="button" @onclick="ToggleThemeAsync"
+                        title="Cambiar a modo @(theme == "dark" ? "claro" : "oscuro")"
+                        aria-label="Cambiar a modo @(theme == "dark" ? "claro" : "oscuro")">
+                    @if (theme == "dark")
+                    {
+                        <i class="bi bi-sun-fill" aria-hidden="true"></i>
+                    }
+                    else
+                    {
+                        <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+                    }
+                </button>
+                <span class="theme-label d-none d-md-inline">Modo @(theme == "dark" ? "oscuro" : "claro")</span>
+            </div>
         </div>
 
         <article class="content px-4">
@@ -15,6 +34,27 @@
         </article>
     </main>
 </div>
+
+@code {
+    private string theme = "light";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        theme = await JS.InvokeAsync<string>("upTheme.get");
+        StateHasChanged();
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        theme = theme == "dark" ? "light" : "dark";
+        await JS.InvokeVoidAsync("upTheme.set", theme);
+    }
+}
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

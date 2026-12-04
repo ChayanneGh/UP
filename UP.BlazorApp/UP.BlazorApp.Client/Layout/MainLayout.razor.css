@@ -9,16 +9,53 @@ main {
 }
 
 .sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
+    background: var(--up-asphalt);
+    border-right: 1px solid rgba(203, 213, 225, 0.18);
 }
 
 .top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
-    justify-content: flex-end;
+    background-color: var(--up-surface);
+    border-bottom: 1px solid var(--up-border);
+    justify-content: space-between;
     height: 3.5rem;
     display: flex;
     align-items: center;
+}
+
+.top-row-brand {
+    color: var(--up-text);
+}
+
+.top-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-left: auto;
+}
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--up-border);
+    border-radius: 8px;
+    color: var(--up-text);
+    background: var(--up-surface);
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.theme-toggle:hover {
+    color: var(--up-primary);
+    border-color: var(--up-primary);
+    background: var(--up-surface-muted);
+}
+
+.theme-label {
+    color: var(--up-text-muted);
+    font-size: 0.8rem;
 }
 
     .top-row ::deep a, .top-row ::deep .btn-link {
@@ -77,8 +114,8 @@ main {
 }
 
 #blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
+    background: var(--up-surface);
+    color: var(--up-text);
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     box-sizing: border-box;

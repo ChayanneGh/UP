@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">UP.Android</string>
+    <string name="app_name">Ultimate Parking</string>
+    <string name="brand_short">UP</string>
 </resources>

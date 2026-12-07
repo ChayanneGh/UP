@@ -1,0 +1,314 @@
+@page "/"
+@rendermode InteractiveWebAssembly
+@inject HttpClient Http
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Inicio | Ultimate Parking</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="text-primary mb-1"><i class="bi bi-p-square-fill me-2"></i>Ultimate Parking</h1>
+            <p class="text-muted mb-0">Registra entradas y administra reservaciones desde un solo lugar.</p>
+        </div>
+        <button class="btn btn-outline-primary" @onclick="CargarDatosAsync" disabled="@isLoading">
+            <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert @(hasError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+            <i class="bi @(hasError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-2"></i>
+            @message
+            <button type="button" class="btn-close" @onclick="() => message = null" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando datos...</span>
+            </div>
+            <p class="text-muted mt-2">Consultando usuarios y espacios disponibles...</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-primary text-white py-3">
+                        <h2 class="h5 mb-0"><i class="bi bi-car-front-fill me-2"></i>Registrar operación</h2>
+                    </div>
+                    <div class="card-body p-4">
+                        <ul class="nav nav-pills nav-fill mb-4" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link @(modo == ModoOperacion.Entrada ? "active" : string.Empty)" @onclick="() => modo = ModoOperacion.Entrada" type="button">
+                                    <i class="bi bi-box-arrow-in-right me-1"></i>Registrar entrada
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link @(modo == ModoOperacion.Reservacion ? "active" : string.Empty)" @onclick="() => modo = ModoOperacion.Reservacion" type="button">
+                                    <i class="bi bi-calendar-check me-1"></i>Crear reservación
+                                </button>
+                            </li>
+                        </ul>
+
+                        @if (modo == ModoOperacion.Entrada)
+                        {
+                            <EditForm Model="entradaForm" OnValidSubmit="RegistrarEntradaAsync">
+                                <DataAnnotationsValidator />
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold" for="entrada-placa">Placa <span class="text-danger">*</span></label>
+                                    <InputText id="entrada-placa" class="form-control" @bind-Value="entradaForm.Placa" placeholder="Ej. A123456" />
+                                    <ValidationMessage For="@(() => entradaForm.Placa)" class="text-danger small" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold" for="entrada-usuario">Usuario <span class="text-danger">*</span></label>
+                                    <InputSelect id="entrada-usuario" class="form-select" @bind-Value="entradaForm.UsuarioId">
+                                        <option value="0">Selecciona un usuario</option>
+                                        @foreach (var usuario in usuarios)
+                                        {
+                                            <option value="@usuario.UsuarioId">@usuario.Nombre</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => entradaForm.UsuarioId)" class="text-danger small" />
+                                </div>
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold" for="entrada-espacio">Espacio disponible <span class="text-danger">*</span></label>
+                                    <InputSelect id="entrada-espacio" class="form-select" @bind-Value="entradaForm.EstacionamientoId">
+                                        <option value="0">Selecciona un espacio</option>
+                                        @foreach (var espacio in espaciosDisponibles)
+                                        {
+                                            <option value="@espacio.EstacionamientoId">@espacio.Descripcion</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => entradaForm.EstacionamientoId)" class="text-danger small" />
+                                </div>
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg" disabled="@isSaving">
+                                        @if (isSaving)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2" role="status"></span><span>Registrando...</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-check2-circle me-2"></i><span>Registrar entrada</span>
+                                        }
+                                    </button>
+                                </div>
+                            </EditForm>
+                        }
+                        else
+                        {
+                            <EditForm Model="reservacionForm" OnValidSubmit="RegistrarReservacionAsync">
+                                <DataAnnotationsValidator />
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold" for="reservacion-usuario">Usuario <span class="text-danger">*</span></label>
+                                    <InputSelect id="reservacion-usuario" class="form-select" @bind-Value="reservacionForm.UsuarioId">
+                                        <option value="0">Selecciona un usuario</option>
+                                        @foreach (var usuario in usuarios)
+                                        {
+                                            <option value="@usuario.UsuarioId">@usuario.Nombre</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => reservacionForm.UsuarioId)" class="text-danger small" />
+                                </div>
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold" for="reservacion-espacio">Espacio disponible <span class="text-danger">*</span></label>
+                                    <InputSelect id="reservacion-espacio" class="form-select" @bind-Value="reservacionForm.EstacionamientoId">
+                                        <option value="0">Selecciona un espacio</option>
+                                        @foreach (var espacio in espaciosDisponibles)
+                                        {
+                                            <option value="@espacio.EstacionamientoId">@espacio.Descripcion</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => reservacionForm.EstacionamientoId)" class="text-danger small" />
+                                </div>
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-warning btn-lg" disabled="@isSaving">
+                                        @if (isSaving)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2" role="status"></span><span>Reservando...</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-calendar-plus me-2"></i><span>Crear reservación</span>
+                                        }
+                                    </button>
+                                </div>
+                            </EditForm>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body p-4">
+                        <h2 class="h5 fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i>Resumen</h2>
+                        <div class="d-flex justify-content-between border-bottom py-2"><span>Usuarios registrados</span><strong>@usuarios.Count</strong></div>
+                        <div class="d-flex justify-content-between border-bottom py-2"><span>Espacios disponibles</span><strong class="text-success">@espaciosDisponibles.Count</strong></div>
+                        <div class="d-flex justify-content-between py-2"><span>Espacios ocupados o reservados</span><strong class="text-danger">@espaciosNoDisponibles.Count</strong></div>
+                        @if (espaciosDisponibles.Count == 0)
+                        {
+                            <div class="alert alert-warning mt-4 mb-0">
+                                <i class="bi bi-exclamation-circle me-1"></i>No hay espacios disponibles en este momento.
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mt-4 mb-0">Los espacios con entrada activa o reservación no se muestran para evitar duplicar operaciones.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private ModoOperacion modo = ModoOperacion.Entrada;
+    private EntradaFormModel entradaForm = new();
+    private ReservacionFormModel reservacionForm = new();
+    private List<UsuarioOption> usuarios = [];
+    private List<EspacioOption> espaciosDisponibles = [];
+    private List<EspacioOption> espaciosNoDisponibles = [];
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? message;
+    private bool hasError;
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        isLoading = true;
+        try
+        {
+            var usuariosTask = Http.GetFromJsonAsync<List<UsuarioOption>>("api/Usuario");
+            var estacionamientosTask = Http.GetFromJsonAsync<List<EstacionamientoDto>>("api/Estacionamiento");
+            var nivelesTask = Http.GetFromJsonAsync<List<NivelDto>>("api/Nivele");
+            var entradasTask = Http.GetFromJsonAsync<List<EntradaDto>>("api/Entrada");
+            var salidasTask = Http.GetFromJsonAsync<List<SalidaDto>>("api/Salida");
+            var reservacionesTask = Http.GetFromJsonAsync<List<ReservacionDto>>("api/Reservacione");
+            await Task.WhenAll(usuariosTask, estacionamientosTask, nivelesTask, entradasTask, salidasTask, reservacionesTask);
+
+            usuarios = usuariosTask.Result ?? [];
+            var niveles = (nivelesTask.Result ?? []).ToDictionary(n => n.NivelId, n => string.IsNullOrWhiteSpace(n.Nombre) ? $"Nivel {n.NivelId}" : n.Nombre!);
+            var entradasConSalida = (salidasTask.Result ?? []).Select(s => s.EntradaId).ToHashSet();
+            var ocupados = (entradasTask.Result ?? []).Where(e => !entradasConSalida.Contains(e.EntradaId)).Select(e => e.EstacionamientoId);
+            var reservados = (reservacionesTask.Result ?? []).Select(r => r.EstacionamientoId);
+            var noDisponibles = ocupados.Concat(reservados).ToHashSet();
+
+            var espacios = (estacionamientosTask.Result ?? []).Select(e => new EspacioOption(
+                e.EstacionamientoId,
+                niveles.TryGetValue(e.NivelId, out var nivel) ? $"Espacio E-{e.EstacionamientoId} · {nivel}" : $"Espacio E-{e.EstacionamientoId}"))
+                .OrderBy(e => e.EstacionamientoId)
+                .ToList();
+            espaciosDisponibles = espacios.Where(e => !noDisponibles.Contains(e.EstacionamientoId)).ToList();
+            espaciosNoDisponibles = espacios.Where(e => noDisponibles.Contains(e.EstacionamientoId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            message = $"No se pudieron cargar los datos desde la API: {ex.Message}";
+            hasError = true;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task RegistrarEntradaAsync()
+    {
+        isSaving = true;
+        message = null;
+        try
+        {
+            using var response = await Http.PostAsJsonAsync("api/Entrada", new EntradaDto(0, DateTime.Now, entradaForm.EstacionamientoId, entradaForm.UsuarioId, entradaForm.Placa.Trim().ToUpperInvariant(), true));
+            await ProcesarRespuestaAsync(response, "Entrada registrada correctamente.", () => entradaForm = new());
+        }
+        catch (Exception ex)
+        {
+            message = $"Error de conexión con la API: {ex.Message}";
+            hasError = true;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task RegistrarReservacionAsync()
+    {
+        isSaving = true;
+        message = null;
+        try
+        {
+            using var response = await Http.PostAsJsonAsync("api/Reservacione", new ReservacionDto(0, reservacionForm.EstacionamientoId, reservacionForm.UsuarioId));
+            await ProcesarRespuestaAsync(response, "Reservación creada correctamente.", () => reservacionForm = new());
+        }
+        catch (Exception ex)
+        {
+            message = $"Error de conexión con la API: {ex.Message}";
+            hasError = true;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ProcesarRespuestaAsync(HttpResponseMessage response, string successMessage, Action reset)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            message = successMessage;
+            hasError = false;
+            reset();
+            await CargarDatosAsync();
+            message = successMessage;
+            hasError = false;
+        }
+        else
+        {
+            message = $"La API rechazó la operación ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}";
+            hasError = true;
+        }
+    }
+
+    private enum ModoOperacion { Entrada, Reservacion }
+
+    private sealed class EntradaFormModel
+    {
+        [Required(ErrorMessage = "La placa es obligatoria")]
+        [StringLength(20, ErrorMessage = "La placa no puede exceder 20 caracteres")]
+        public string Placa { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un usuario")]
+        public int UsuarioId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un espacio")]
+        public int EstacionamientoId { get; set; }
+    }
+
+    private sealed class ReservacionFormModel
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un usuario")]
+        public int UsuarioId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un espacio")]
+        public int EstacionamientoId { get; set; }
+    }
+
+    private sealed record UsuarioOption(int UsuarioId, string Nombre);
+    private sealed record EspacioOption(int EstacionamientoId, string Descripcion);
+    private sealed record EntradaDto(int EntradaId, DateTime? HoraEntrada, int EstacionamientoId, int UsuarioId, string Placa, bool? Estado);
+    private sealed record ReservacionDto(int ReservacionId, int EstacionamientoId, int UsuarioId);
+    private sealed record EstacionamientoDto(int EstacionamientoId, int NivelId, bool? Estado);
+    private sealed record NivelDto(int NivelId, int? Capacidad, string? Nombre);
+    private sealed record SalidaDto(int SalidaId, DateTime? HoraSalida, int EntradaId);
+}

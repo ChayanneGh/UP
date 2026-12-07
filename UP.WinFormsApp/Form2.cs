@@ -291,5 +291,20 @@ namespace UP.WinFormsApp
         private void listView1_SelectedIndexChanged(object sender, EventArgs e)
         {
         }
+
+        private void textBox3_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void Form2_Load_1(object sender, EventArgs e)
+        {
+
+        }
+
+        private void textBox2_TextChanged(object sender, EventArgs e)
+        {
+
+        }
     }
 }

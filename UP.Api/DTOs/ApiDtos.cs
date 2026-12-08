@@ -59,8 +59,28 @@ public sealed record UsuarioDto(
     string Rne,
     string Telefono,
     string Correo,
+    bool? EsActivo);
+
+public sealed record UsuarioCreateDto(
+    int? RolId,
+    string Nombre,
+    string Rne,
+    string Telefono,
+    string Correo,
     string Contrasena,
     bool? EsActivo);
+
+public sealed record UsuarioUpdateDto(
+    string Nombre,
+    string Rne,
+    string Telefono,
+    string Correo,
+    string? Contrasena,
+    bool? EsActivo);
+
+public sealed record LoginRequestDto(string Identifier, string Contrasena);
+
+public sealed record LoginResponseDto(int UsuarioId, string Nombre, int? RolId, string Rol, string Token);
 
 public sealed record VehiculoDto(
     int VehiculoId,

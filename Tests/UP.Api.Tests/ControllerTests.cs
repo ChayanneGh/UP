@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Moq;
 using UP.Api.Controllers;
 using UP.Api.DTOs;
@@ -175,10 +176,18 @@ public class OtherControllersPostTests
     [Fact]
     public async Task Usuario_Post_Returns201()
     {
-        var service = new Mock<UsuarioSrv>(null!);
+        var service = new Mock<UsuarioSrv>(null!, null!);
         service.Setup(x => x.Create(It.IsAny<Usuario>())).ReturnsAsync(true);
-        var result = await new UsuarioController(service.Object).Post(new(1, 1, "Ana", "RNE", "809", "ana@test.com", "secret", true));
+        var result = await new UsuarioController(service.Object).Post(new(1, "Ana", "RNE", "809", "ana@test.com", "secret", true));
         Assert.Equal(201, Assert.IsType<CreatedAtActionResult>(result).StatusCode);
+    }
+
+    [Fact]
+    public void Login_AllowsAnonymousAccess()
+    {
+        var method = typeof(UsuarioController).GetMethod(nameof(UsuarioController.Login));
+        Assert.NotNull(method);
+        Assert.NotNull(method!.GetCustomAttributes(typeof(AllowAnonymousAttribute), inherit: true).SingleOrDefault());
     }
 
     [Fact]

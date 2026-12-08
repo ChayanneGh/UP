@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
+using UP.Api.Security;
 using UP.Api.DTOs;
 using UP.Application.Service;
 using UP.Infrastructure.Entities;
@@ -9,8 +12,20 @@ namespace UP.Api.Controllers;
 [ApiController]
 public class UsuarioController(UsuarioSrv service) : ControllerBase
 {
+    [HttpPost("login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Login([FromBody] LoginRequestDto request, [FromServices] JwtTokenService tokenService)
+    {
+        var usuario = await service.VerifyCredentials(request.Identifier, request.Contrasena);
+        if (usuario is null) return Unauthorized();
+
+        var token = tokenService.CreateToken(usuario);
+        return Ok(new LoginResponseDto(usuario.UsuarioId, usuario.Nombre, usuario.RolId,
+            usuario.Rol?.Nombre ?? string.Empty, token));
+    }
+
     [HttpPost]
-    public async Task<IActionResult> Post([FromBody] UsuarioDto dto)
+    public async Task<IActionResult> Post([FromBody] UsuarioCreateDto dto)
     {
         var entity = dto.ToEntity();
         return await service.Create(entity)
@@ -33,6 +48,6 @@ public class UsuarioController(UsuarioSrv service) : ControllerBase
         => await service.Delete(id) ? Ok() : NotFound();
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Put(int id, [FromBody] UsuarioDto dto)
+    public async Task<IActionResult> Put(int id, [FromBody] UsuarioUpdateDto dto)
         => await service.Update(id, dto.ToEntity()) ? Ok() : NotFound();
 }

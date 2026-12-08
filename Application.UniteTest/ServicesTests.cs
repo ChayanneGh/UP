@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using UP.Application.Service;
 using UP.Infrastructure.Context;
 using UP.Infrastructure.Entities;
@@ -204,7 +205,9 @@ public class ServicesTests
     public async Task UsuarioSrv_HandlesExistingAndMissingRecords()
     {
         var factory = new TestDbContextFactory();
-        var service = new UsuarioSrv(factory);
+        var passwordHasher = new PasswordHasher<Usuario>();
+        var service = new UsuarioSrv(factory, passwordHasher);
+        var rawPassword = $"Password-{NewId()}";
         var entity = new Usuario
         {
             UsuarioId = NewId(),
@@ -213,11 +216,16 @@ public class ServicesTests
             Rne = $"RNE-{NewId()}",
             Telefono = $"809{Random.Shared.Next(1000000, 9999999)}",
             Correo = $"user{NewId()}@test.local",
-            Contrasena = $"Password-{NewId()}",
+            Contrasena = rawPassword,
             EsActivo = true
         };
 
         Assert.True(await service.Create(entity));
+        Assert.NotEqual(rawPassword, entity.Contrasena);
+        Assert.Equal(PasswordVerificationResult.Success,
+            passwordHasher.VerifyHashedPassword(entity, entity.Contrasena, rawPassword));
+        Assert.NotNull(await service.VerifyCredentials(entity.Correo, rawPassword));
+        Assert.Null(await service.VerifyCredentials(entity.Correo, "wrong-password"));
         Assert.NotNull(await service.ReadOne(entity.UsuarioId));
         Assert.Null(await service.ReadOne(NewId()));
         entity.EsActivo = false;

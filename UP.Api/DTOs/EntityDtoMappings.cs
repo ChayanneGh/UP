@@ -102,17 +102,26 @@ public static class EntityDtoMappings
     };
 
     public static UsuarioDto ToDto(this Usuario entity) =>
-        new(entity.UsuarioId, entity.RolId, entity.Nombre, entity.Rne, entity.Telefono, entity.Correo, entity.Contrasena, entity.EsActivo);
+        new(entity.UsuarioId, entity.RolId, entity.Nombre, entity.Rne, entity.Telefono, entity.Correo, entity.EsActivo);
 
-    public static Usuario ToEntity(this UsuarioDto dto) => new()
+    public static Usuario ToEntity(this UsuarioCreateDto dto) => new()
     {
-        UsuarioId = dto.UsuarioId,
         RolId = dto.RolId,
         Nombre = dto.Nombre,
         Rne = dto.Rne,
         Telefono = dto.Telefono,
         Correo = dto.Correo,
         Contrasena = dto.Contrasena,
+        EsActivo = dto.EsActivo
+    };
+
+    public static Usuario ToEntity(this UsuarioUpdateDto dto) => new()
+    {
+        Nombre = dto.Nombre,
+        Rne = dto.Rne,
+        Telefono = dto.Telefono,
+        Correo = dto.Correo,
+        Contrasena = dto.Contrasena ?? string.Empty,
         EsActivo = dto.EsActivo
     };
 

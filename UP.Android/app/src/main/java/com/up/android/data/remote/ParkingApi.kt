@@ -1,6 +1,8 @@
 package com.up.android.data.remote
 
 import com.up.android.data.model.EstacionamientoDto
+import com.up.android.data.model.LoginRequest
+import com.up.android.data.model.LoginResponse
 import com.up.android.data.model.NiveleDto
 import com.up.android.data.model.ReservacioneDto
 import com.up.android.data.model.VehiculoDto
@@ -13,6 +15,11 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface ParkingApi {
+
+    @POST("api/Usuario/login")
+    suspend fun iniciarSesion(
+        @Body request: LoginRequest
+    ): Response<LoginResponse>
 
     @GET("api/Estacionamiento")
     suspend fun obtenerEstacionamientos(): Response<List<EstacionamientoDto>>

@@ -2,7 +2,10 @@ package com.up.android.ui.viewmodel
 
 import com.up.android.data.model.EstacionamientoDto
 import com.up.android.data.model.ReservacioneDto
+import com.up.android.data.model.UserSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ParkingUiStateTest {
@@ -58,5 +61,32 @@ class ParkingUiStateTest {
         )
 
         assertEquals(emptyList<ReservacioneDto>(), state.reservasVisibles)
+    }
+
+    @Test
+    fun `usuario normal solo ve sus propias reservas aunque exista filtro`() {
+        val r1 = ReservacioneDto(10, 1, 3)
+        val r2 = ReservacioneDto(11, 2, 7)
+        val state = ParkingUiState(
+            session = UserSession(3, "Usuario", 2, "Usuario", "jwt.valido"),
+            reservas = listOf(r1, r2),
+            filtroUsuarioQuery = "7"
+        )
+
+        assertFalse(state.isAdmin)
+        assertEquals(listOf(r1), state.reservasVisibles)
+    }
+
+    @Test
+    fun `isAdmin compara el rol Administrador sin distinguir mayusculas`() {
+        val adminState = ParkingUiState(
+            session = UserSession(1, "Admin", 1, "administrador", "jwt.admin")
+        )
+        val userState = ParkingUiState(
+            session = UserSession(2, "Cliente", 1, "Cliente", "jwt.user")
+        )
+
+        assertTrue(adminState.isAdmin)
+        assertFalse(userState.isAdmin)
     }
 }

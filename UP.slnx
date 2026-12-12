@@ -3,6 +3,7 @@
     <File Path="Monorepo.json" />
   </Folder>
   <Folder Name="/Solution Items/">
+    <File Path="Debugging_PS.md" />
     <File Path="identidad_de_marca_ultimate_parking_up.md" />
     <File Path="README.md" />
   </Folder>
@@ -27,4 +28,5 @@
     <Project Path="Application.UniteTest/Application.UnitTests.csproj" Id="98623d86-8828-4306-8e31-b195b09fcfed" />
     <Project Path="Tests/UP.Api.Tests/UP.Api.Tests.csproj" />
   </Folder>
+  <Project Path="Tests/UP.BlazorApp.Client.Tests/UP.BlazorApp.Client.Tests.csproj" />
 </Solution>

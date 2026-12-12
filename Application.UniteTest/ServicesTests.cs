@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using UP.Application.Service;
 using UP.Infrastructure.Context;
 using UP.Infrastructure.Entities;
@@ -51,6 +52,39 @@ public class ServicesTests
     }
 
     [Fact]
+    public async Task EntradaSrv_RejectsDuplicateActiveSpaceOrVehicle()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new EntradaSrv(factory);
+        var first = new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId(),
+            Placa = NewPlate("P"),
+            Estado = true
+        };
+
+        Assert.True(await service.Create(first));
+        Assert.False(await service.Create(new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = first.EstacionamientoId,
+            UsuarioId = NewId(),
+            Placa = NewPlate("Q"),
+            Estado = true
+        }));
+        Assert.False(await service.Create(new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId(),
+            Placa = first.Placa,
+            Estado = true
+        }));
+    }
+
+    [Fact]
     public async Task SalidaSrv_HandlesExistingAndMissingRecords()
     {
         var factory = new TestDbContextFactory();
@@ -60,10 +94,22 @@ public class ServicesTests
         Assert.True(await service.Create(entity));
         Assert.NotNull(await service.ReadOne(entity.SalidaId));
         Assert.Null(await service.ReadOne(NewId()));
+        entity.HoraSalida = DateTime.UtcNow;
         Assert.True(await service.Update(entity.SalidaId, entity));
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.SalidaId));
         Assert.False(await service.Delete(NewId()));
+    }
+
+    [Fact]
+    public async Task SalidaSrv_RejectsSecondExitForSameEntry()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new SalidaSrv(factory);
+        var entradaId = NewId();
+
+        Assert.True(await service.Create(new Salida { SalidaId = NewId(), EntradaId = entradaId }));
+        Assert.False(await service.Create(new Salida { SalidaId = NewId(), EntradaId = entradaId }));
     }
 
     [Fact]
@@ -81,6 +127,27 @@ public class ServicesTests
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.EstacionamientoId));
         Assert.False(await service.Delete(NewId()));
+    }
+
+    [Fact]
+    public async Task ReservacioneSrv_RejectsDuplicateSpaceAndUser()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new ReservacioneSrv(factory);
+        var reservation = new Reservacione
+        {
+            ReservacionId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId()
+        };
+
+        Assert.True(await service.Create(reservation));
+        Assert.False(await service.Create(new Reservacione
+        {
+            ReservacionId = NewId(),
+            EstacionamientoId = reservation.EstacionamientoId,
+            UsuarioId = reservation.UsuarioId
+        }));
     }
 
     [Fact]
@@ -110,6 +177,7 @@ public class ServicesTests
         Assert.True(await service.Create(entity));
         Assert.NotNull(await service.ReadOne(entity.ReservacionId));
         Assert.Null(await service.ReadOne(NewId()));
+        entity.UsuarioId = NewId();
         Assert.True(await service.Update(entity.ReservacionId, entity));
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.ReservacionId));
@@ -204,7 +272,9 @@ public class ServicesTests
     public async Task UsuarioSrv_HandlesExistingAndMissingRecords()
     {
         var factory = new TestDbContextFactory();
-        var service = new UsuarioSrv(factory);
+        var passwordHasher = new PasswordHasher<Usuario>();
+        var service = new UsuarioSrv(factory, passwordHasher);
+        var rawPassword = $"Password-{NewId()}";
         var entity = new Usuario
         {
             UsuarioId = NewId(),
@@ -213,11 +283,16 @@ public class ServicesTests
             Rne = $"RNE-{NewId()}",
             Telefono = $"809{Random.Shared.Next(1000000, 9999999)}",
             Correo = $"user{NewId()}@test.local",
-            Contrasena = $"Password-{NewId()}",
+            Contrasena = rawPassword,
             EsActivo = true
         };
 
         Assert.True(await service.Create(entity));
+        Assert.NotEqual(rawPassword, entity.Contrasena);
+        Assert.Equal(PasswordVerificationResult.Success,
+            passwordHasher.VerifyHashedPassword(entity, entity.Contrasena, rawPassword));
+        Assert.NotNull(await service.VerifyCredentials(entity.Correo, rawPassword));
+        Assert.Null(await service.VerifyCredentials(entity.Correo, "wrong-password"));
         Assert.NotNull(await service.ReadOne(entity.UsuarioId));
         Assert.Null(await service.ReadOne(NewId()));
         entity.EsActivo = false;

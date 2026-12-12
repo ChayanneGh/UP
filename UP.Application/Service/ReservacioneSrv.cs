@@ -9,6 +9,14 @@ public class ReservacioneSrv(IDbContextFactory<P4rquingContext> contextFactory)
     public virtual async Task<bool> Create(Reservacione reservacion)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
+
+        var reservaDuplicada = await contexto.Reservaciones.AnyAsync(r =>
+            r.EstacionamientoId == reservacion.EstacionamientoId &&
+            r.UsuarioId == reservacion.UsuarioId);
+
+        if (reservaDuplicada)
+            return false;
+
         contexto.Reservaciones.Add(reservacion);
         return await contexto.SaveChangesAsync() > 0;
     }
@@ -28,8 +36,13 @@ public class ReservacioneSrv(IDbContextFactory<P4rquingContext> contextFactory)
     public virtual async Task<bool> Update(int id, Reservacione reservacion)
     {
         if (id != reservacion.ReservacionId) return false;
+
         await using var contexto = await contextFactory.CreateDbContextAsync();
-        contexto.Reservaciones.Update(reservacion);
+        var existente = await contexto.Reservaciones.FirstOrDefaultAsync(r => r.ReservacionId == id);
+        if (existente is null) return false;
+
+        existente.EstacionamientoId = reservacion.EstacionamientoId;
+        existente.UsuarioId = reservacion.UsuarioId;
         return await contexto.SaveChangesAsync() > 0;
     }
 

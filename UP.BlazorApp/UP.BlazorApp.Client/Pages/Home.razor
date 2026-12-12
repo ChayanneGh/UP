@@ -231,9 +231,9 @@
             using var response = await Http.PostAsJsonAsync("api/Entrada", new EntradaDto(0, DateTime.Now, entradaForm.EstacionamientoId, entradaForm.UsuarioId, entradaForm.Placa.Trim().ToUpperInvariant(), true));
             await ProcesarRespuestaAsync(response, "Entrada registrada correctamente.", () => entradaForm = new());
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            message = $"Error de conexión con la API: {ex.Message}";
+            message = "No se pudo conectar con la API o la sesión no es válida.";
             hasError = true;
         }
         finally
@@ -251,9 +251,9 @@
             using var response = await Http.PostAsJsonAsync("api/Reservacione", new ReservacionDto(0, reservacionForm.EstacionamientoId, reservacionForm.UsuarioId));
             await ProcesarRespuestaAsync(response, "Reservación creada correctamente.", () => reservacionForm = new());
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            message = $"Error de conexión con la API: {ex.Message}";
+            message = "No se pudo conectar con la API o la sesión no es válida.";
             hasError = true;
         }
         finally
@@ -275,7 +275,13 @@
         }
         else
         {
-            message = $"La API rechazó la operación ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}";
+            message = response.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "Debe iniciar sesión para realizar esta operación.",
+                System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta operación.",
+                System.Net.HttpStatusCode.Conflict => "La operación entra en conflicto con el estado actual del estacionamiento.",
+                _ => "La API rechazó la operación. Verifique los datos e intente nuevamente."
+            };
             hasError = true;
         }
     }

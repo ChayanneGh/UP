@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 
 namespace UP.WinFormsApp.Data;
 
@@ -9,6 +10,20 @@ public sealed class UsuarioSesion
     public string Nombre { get; set; } = string.Empty;
     public int RolId { get; set; }
     public string Rol { get; set; } = string.Empty;
+    public string Token { get; set; } = string.Empty;
+}
+
+internal sealed class BearerTokenHandler(UsuarioSesion session) : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(session.Token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+
+        return base.SendAsync(request, cancellationToken);
+    }
 }
 
 public sealed class EspacioDisponible
@@ -43,33 +58,49 @@ public sealed record ResultadoSalida(
 /// </summary>
 public static class ParqueoApi
 {
-    private static readonly HttpClient Cliente = new()
-    {
-        BaseAddress = new Uri(ApiConfig.BaseUrl, UriKind.Absolute),
-        Timeout = TimeSpan.FromSeconds(30)
-    };
+    private static HttpClient? _cliente;
+    private static UsuarioSesion? _sesion;
 
     public static async Task<UsuarioSesion?> LoginAsync(string usuario, string contrasena)
     {
-        var usuarios = await ObtenerAsync<List<UsuarioDto>>("api/Usuario") ?? [];
-        var encontrado = usuarios.FirstOrDefault(x =>
-            x.EsActivo != false &&
-            (Coincide(x.Nombre, usuario) || Coincide(x.Rne, usuario) || Coincide(x.Correo, usuario)) &&
-            x.Contrasena == contrasena);
+        using var cliente = CrearCliente();
+        using var respuesta = await cliente.PostAsJsonAsync(
+            "api/Usuario/login", new LoginRequest(usuario, contrasena));
 
-        if (encontrado is null)
+        if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
             return null;
 
-        var roles = await ObtenerAsync<List<RoleDto>>("api/Role") ?? [];
-        var rol = roles.FirstOrDefault(x => x.RolId == encontrado.RolId)?.Nombre ?? "Sin rol";
+        await VerificarAsync(respuesta);
+        var login = await respuesta.Content.ReadFromJsonAsync<LoginResponse>();
+        if (login is null || string.IsNullOrWhiteSpace(login.Token))
+            return null;
 
-        return new UsuarioSesion
+        _sesion = new UsuarioSesion
         {
-            UsuarioId = encontrado.UsuarioId,
-            Nombre = encontrado.Nombre,
-            RolId = encontrado.RolId ?? 0,
-            Rol = rol
+            UsuarioId = login.UsuarioId,
+            Nombre = login.Nombre,
+            RolId = login.RolId ?? 0,
+            Rol = login.Rol,
+            Token = login.Token
         };
+
+        _cliente = new HttpClient(new BearerTokenHandler(_sesion)
+        {
+            InnerHandler = new HttpClientHandler()
+        })
+        {
+            BaseAddress = new Uri(ApiConfig.BaseUrl, UriKind.Absolute),
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+
+        return _sesion;
+    }
+
+    public static void SignOut()
+    {
+        _cliente?.Dispose();
+        _cliente = null;
+        _sesion = null;
     }
 
     public static async Task<List<EspacioDisponible>> ObtenerDisponibilidadAsync()
@@ -92,15 +123,13 @@ public static class ParqueoApi
     public static async Task<List<ReservacionItem>> ObtenerReservacionesAsync()
     {
         var reservas = await ObtenerAsync<List<ReservacioneDto>>("api/Reservacione") ?? [];
-        var usuarios = await ObtenerAsync<List<UsuarioDto>>("api/Usuario") ?? [];
-        var nombres = usuarios.ToDictionary(x => x.UsuarioId, x => x.Nombre);
 
         return reservas.Select(reserva => new ReservacionItem
         {
             ReservacionId = reserva.ReservacionId,
             EspacioId = reserva.EstacionamientoId,
             UsuarioId = reserva.UsuarioId,
-            UsuarioNombre = nombres.GetValueOrDefault(reserva.UsuarioId, $"Usuario {reserva.UsuarioId}")
+            UsuarioNombre = $"Usuario {reserva.UsuarioId}"
         }).ToList();
     }
 
@@ -203,9 +232,22 @@ public static class ParqueoApi
         if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
             throw new UnauthorizedAccessException("La API rechazó la operación.");
 
+        if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+            throw new UnauthorizedAccessException(
+                "El usuario inició sesión, pero no tiene permisos para esta operación.");
+
         var cuerpo = await respuesta.Content.ReadAsStringAsync();
         throw new InvalidOperationException(
             $"La API respondió {(int)respuesta.StatusCode} ({respuesta.ReasonPhrase}). " +
             (string.IsNullOrWhiteSpace(cuerpo) ? string.Empty : cuerpo));
     }
+
+    private static HttpClient Cliente =>
+        _cliente ?? throw new InvalidOperationException("Debe iniciar sesión antes de usar la API.");
+
+    private static HttpClient CrearCliente() => new()
+    {
+        BaseAddress = new Uri(ApiConfig.BaseUrl, UriKind.Absolute),
+        Timeout = TimeSpan.FromSeconds(30)
+    };
 }

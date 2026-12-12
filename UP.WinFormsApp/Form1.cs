@@ -40,6 +40,16 @@ namespace UP.WinFormsApp
                     return;
                 }
 
+                if (!sesion.Rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase) &&
+                    !sesion.Rol.Equals("Operador", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(this,
+                        "Este usuario no tiene permisos de operador/cajero.",
+                        "Inicio de sesión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ParqueoApi.SignOut();
+                    return;
+                }
+
                 // Rol 3 = Usuario (cliente). La caja es para Admin/Operador.
                 if (sesion.RolId == 3)
                 {

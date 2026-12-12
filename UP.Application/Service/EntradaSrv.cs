@@ -10,40 +10,55 @@ public class EntradaSrv(IDbContextFactory<P4rquingContext> contextFactory)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 
+        entrada.Placa = entrada.Placa.Trim().ToUpperInvariant();
+        var entradaActivaEnEspacio = await contexto.Entradas.AnyAsync(e =>
+            e.EstacionamientoId == entrada.EstacionamientoId &&
+            e.Estado != false &&
+            !contexto.Salidas.Any(s => s.EntradaId == e.EntradaId));
+
+        var entradaActivaDelVehiculo = await contexto.Entradas.AnyAsync(e =>
+            e.Placa == entrada.Placa &&
+            e.Estado != false &&
+            !contexto.Salidas.Any(s => s.EntradaId == e.EntradaId));
+
+        if (entradaActivaEnEspacio || entradaActivaDelVehiculo)
+            return false;
+
         contexto.Entradas.Add(entrada);
         return await contexto.SaveChangesAsync() > 0;
     }
+
     public virtual async Task<List<Entrada>> Read()
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
-
-        return await contexto.Entradas
-            .AsNoTracking()
-            .ToListAsync();
+        return await contexto.Entradas.AsNoTracking().ToListAsync();
     }
-    public virtual async Task<Entrada?> ReadOne(int Id)
+
+    public virtual async Task<Entrada?> ReadOne(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
-
-        return await contexto.Entradas
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.EntradaId == Id);
+        return await contexto.Entradas.AsNoTracking().FirstOrDefaultAsync(e => e.EntradaId == id);
     }
-    public virtual async Task<bool> Update(int Id, Entrada entrada)
+
+    public virtual async Task<bool> Update(int id, Entrada entrada)
     {
-        if (Id != entrada.EntradaId) return false;
+        if (id != entrada.EntradaId) return false;
 
         await using var contexto = await contextFactory.CreateDbContextAsync();
+        var existente = await contexto.Entradas.FirstOrDefaultAsync(e => e.EntradaId == id);
+        if (existente is null) return false;
 
-        contexto.Entradas.Update(entrada);
+        existente.EstacionamientoId = entrada.EstacionamientoId;
+        existente.UsuarioId = entrada.UsuarioId;
+        existente.Placa = entrada.Placa.Trim().ToUpperInvariant();
+        existente.Estado = entrada.Estado;
         return await contexto.SaveChangesAsync() > 0;
     }
-    public virtual async Task<bool> Delete(int Id)
+
+    public virtual async Task<bool> Delete(int id)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
-
-        var entrada = await contexto.Entradas.FirstOrDefaultAsync(e => e.EntradaId == Id);
-
+        var entrada = await contexto.Entradas.FirstOrDefaultAsync(e => e.EntradaId == id);
         if (entrada is null) return false;
 
         contexto.Entradas.Remove(entrada);

@@ -9,6 +9,9 @@ android {
         version = release(37)
     }
 
+    val productionBaseUrl =
+        "https://upapi20261128171959-g3fufbd3fnbuakee.mexicocentral-01.azurewebsites.net/"
+
     defaultConfig {
         applicationId = "com.up.android"
         minSdk = 29
@@ -18,14 +21,28 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val configuredBaseUrl = (project.findProperty("apiBaseUrl") as String?)
-            ?: "https://upapi20261128171959-g3fufbd3fnbuakee.mexicocentral-01.azurewebsites.net/"
-        val normalizedBaseUrl = if (configuredBaseUrl.endsWith("/")) configuredBaseUrl else "$configuredBaseUrl/"
-        buildConfigField("String", "BASE_URL", "\"$normalizedBaseUrl\"")
+        buildConfigField("String", "PRODUCTION_BASE_URL", "\"$productionBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            val configuredDebugUrl = (project.findProperty("debugApiBaseUrl") as String?)
+                ?: (project.findProperty("apiBaseUrl") as String?)
+                ?: productionBaseUrl
+            val normalizedDebugUrl =
+                if (configuredDebugUrl.endsWith("/")) configuredDebugUrl else "$configuredDebugUrl/"
+            buildConfigField("String", "BASE_URL", "\"$normalizedDebugUrl\"")
+        }
         release {
+            val configuredReleaseUrl = (project.findProperty("releaseApiBaseUrl") as String?)
+                ?: (project.findProperty("apiBaseUrl") as String?)
+                ?: productionBaseUrl
+            val normalizedReleaseUrl =
+                if (configuredReleaseUrl.endsWith("/")) configuredReleaseUrl else "$configuredReleaseUrl/"
+            require(normalizedReleaseUrl.startsWith("https://")) {
+                "Release BASE_URL debe usar HTTPS: $normalizedReleaseUrl"
+            }
+            buildConfigField("String", "BASE_URL", "\"$normalizedReleaseUrl\"")
             optimization {
                 enable = false
             }

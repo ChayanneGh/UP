@@ -5,9 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.up.android.data.model.EstacionamientoDto
 import com.up.android.data.model.NiveleDto
 import com.up.android.data.model.ReservacioneDto
+import com.up.android.data.model.UserSession
 import com.up.android.data.model.VehiculoDto
+import com.up.android.data.remote.ApiErrorType
 import com.up.android.data.remote.ApiResult
+import com.up.android.data.remote.RetrofitClient
 import com.up.android.data.repository.ParkingRepository
+import com.up.android.data.session.SessionManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -18,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ParkingUiState(
+    val session: UserSession? = null,
     val estacionamientos: List<EstacionamientoDto> = emptyList(),
     val niveles: List<NiveleDto> = emptyList(),
     val vehiculos: List<VehiculoDto> = emptyList(),
@@ -27,17 +33,39 @@ data class ParkingUiState(
     val filtroUsuarioQuery: String = "",
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
+    val isLoggingIn: Boolean = false,
     val ultimaReservaConsultada: ReservacioneDto? = null,
+    val loginErrorMessage: String? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null
 ) {
+    val isAuthenticated: Boolean
+        get() = session != null && session.token.isNotBlank()
+
+    val isAdmin: Boolean
+        get() = session?.rol.equals(UserSession.ADMIN_ROLE, ignoreCase = true)
+
     val estacionamientosDisponibles: List<EstacionamientoDto>
         get() = estacionamientos.filter { spot ->
             spot.estado == true && (selectedNivelId == null || spot.nivelId == selectedNivelId)
         }
 
+    val vehiculosVisibles: List<VehiculoDto>
+        get() {
+            val activeSession = session ?: return vehiculos
+            return if (isAdmin) {
+                vehiculos
+            } else {
+                vehiculos.filter { it.propietarioId == activeSession.usuarioId }
+            }
+        }
+
     val reservasVisibles: List<ReservacioneDto>
         get() {
+            val activeSession = session
+            if (activeSession != null && !isAdmin) {
+                return reservas.filter { it.usuarioId == activeSession.usuarioId }
+            }
             val query = filtroUsuarioQuery.trim()
             if (query.isEmpty()) return reservas
             val usuarioId = query.toIntOrNull() ?: return emptyList()
@@ -47,25 +75,128 @@ data class ParkingUiState(
 
 class ParkingViewModel(
     private val repository: ParkingRepository = ParkingRepository(),
-    loadOnInit: Boolean = true
+    private val sessionManager: SessionManager = RetrofitClient.sessionManager,
+    loadOnInit: Boolean = true,
+    private val customScope: CoroutineScope? = null
 ) : ViewModel() {
 
-    constructor() : this(ParkingRepository(), loadOnInit = true)
+    constructor() : this(
+        repository = ParkingRepository(),
+        sessionManager = RetrofitClient.sessionManager,
+        loadOnInit = true,
+        customScope = null
+    )
 
-    private val _uiState = MutableStateFlow(ParkingUiState())
+    private val activeScope: CoroutineScope
+        get() = customScope ?: viewModelScope
+
+    private val _uiState = MutableStateFlow(
+        ParkingUiState(
+            session = sessionManager.currentSession,
+            selectedUsuarioId = sessionManager.usuarioId
+        )
+    )
     val uiState: StateFlow<ParkingUiState> = _uiState.asStateFlow()
 
     private var refreshJob: Job? = null
 
     init {
-        if (loadOnInit) {
+        activeScope.launch {
+            sessionManager.session.collect { currentSession ->
+                if (currentSession == null) {
+                    refreshJob?.cancel()
+                    _uiState.update { state ->
+                        if (state.session == null) {
+                            state
+                        } else {
+                            state.copy(
+                                session = null,
+                                estacionamientos = emptyList(),
+                                niveles = emptyList(),
+                                vehiculos = emptyList(),
+                                reservas = emptyList(),
+                                selectedNivelId = null,
+                                selectedUsuarioId = null,
+                                filtroUsuarioQuery = "",
+                                isLoading = false,
+                                isSubmitting = false,
+                                ultimaReservaConsultada = null,
+                                errorMessage = null,
+                                successMessage = null
+                            )
+                        }
+                    }
+                } else {
+                    _uiState.update { state ->
+                        state.copy(
+                            session = currentSession,
+                            selectedUsuarioId = state.selectedUsuarioId ?: currentSession.usuarioId
+                        )
+                    }
+                }
+            }
+        }
+
+        if (loadOnInit && sessionManager.isAuthenticated) {
             cargarDatos()
         }
     }
 
-    fun cargarDatos() {
+    fun iniciarSesion(identifier: String, contrasena: String) {
+        if (_uiState.value.isLoggingIn) return
+        activeScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoggingIn = true,
+                    loginErrorMessage = null,
+                    errorMessage = null,
+                    successMessage = null
+                )
+            }
+            var loginSucceeded = false
+            try {
+                when (val result = repository.iniciarSesion(identifier, contrasena)) {
+                    is ApiResult.Success -> {
+                        loginSucceeded = true
+                        val newSession = result.data.toUserSession()
+                        _uiState.update {
+                            it.copy(
+                                session = newSession,
+                                selectedUsuarioId = newSession.usuarioId,
+                                loginErrorMessage = null,
+                                errorMessage = null
+                            )
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        _uiState.update {
+                            it.copy(
+                                session = null,
+                                loginErrorMessage = result.message
+                            )
+                        }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isLoggingIn = false) }
+            }
+
+            if (loginSucceeded) {
+                cargarDatos()
+            }
+        }
+    }
+
+    fun cerrarSesion() {
         refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
+        repository.cerrarSesion()
+        _uiState.value = ParkingUiState()
+    }
+
+    fun cargarDatos() {
+        if (!sessionManager.isAuthenticated) return
+        refreshJob?.cancel()
+        refreshJob = activeScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 refreshData(preserveMessages = false)
@@ -86,6 +217,15 @@ class ParkingViewModel(
         val vehResult = vehDeferred.await()
         val resResult = resDeferred.await()
 
+        val unauthorized = listOf(estResult, nivResult, vehResult, resResult)
+            .filterIsInstance<ApiResult.Error>()
+            .firstOrNull { it.errorType == ApiErrorType.Unauthorized }
+
+        if (unauthorized != null) {
+            handleUnauthorized(unauthorized.message)
+            return@coroutineScope
+        }
+
         val errors = mutableListOf<String>()
         if (estResult is ApiResult.Error) errors.add("Estacionamientos: ${estResult.message}")
         if (nivResult is ApiResult.Error) errors.add("Niveles: ${nivResult.message}")
@@ -95,6 +235,7 @@ class ParkingViewModel(
         _uiState.update { current ->
             val updatedVehiculos = (vehResult as? ApiResult.Success)?.data ?: current.vehiculos
             val resolvedUsuarioId = current.selectedUsuarioId
+                ?: current.session?.usuarioId
                 ?: updatedVehiculos.firstOrNull()?.propietarioId
 
             current.copy(
@@ -113,8 +254,11 @@ class ParkingViewModel(
     }
 
     fun crearReserva(estacionamientoId: Int, usuarioId: Int) {
+        val activeSession = sessionManager.currentSession ?: return
         if (_uiState.value.isSubmitting) return
-        viewModelScope.launch {
+        val effectiveUsuarioId = if (activeSession.isAdmin) usuarioId else activeSession.usuarioId
+
+        activeScope.launch {
             _uiState.update {
                 it.copy(
                     isSubmitting = true,
@@ -126,7 +270,7 @@ class ParkingViewModel(
                 val nuevaReserva = ReservacioneDto(
                     reservacionId = 0,
                     estacionamientoId = estacionamientoId,
-                    usuarioId = usuarioId
+                    usuarioId = effectiveUsuarioId
                 )
                 when (val createResult = repository.crearReserva(nuevaReserva)) {
                     is ApiResult.Success -> {
@@ -134,23 +278,27 @@ class ParkingViewModel(
                         val consultada = if (creada.reservacionId > 0) {
                             when (val queryResult = repository.obtenerReserva(creada.reservacionId)) {
                                 is ApiResult.Success -> queryResult.data
-                                is ApiResult.Error -> creada
+                                is ApiResult.Error -> {
+                                    if (queryResult.errorType == ApiErrorType.Unauthorized) {
+                                        handleUnauthorized(queryResult.message)
+                                        return@launch
+                                    }
+                                    creada
+                                }
                             }
                         } else {
                             creada
                         }
                         _uiState.update {
                             it.copy(
-                                selectedUsuarioId = usuarioId,
+                                selectedUsuarioId = effectiveUsuarioId,
                                 ultimaReservaConsultada = consultada,
                                 successMessage = "¡Reserva #${consultada.reservacionId} creada con éxito!"
                             )
                         }
                         refreshData(preserveMessages = true)
                     }
-                    is ApiResult.Error -> {
-                        _uiState.update { it.copy(errorMessage = createResult.message) }
-                    }
+                    is ApiResult.Error -> handleMutationError(createResult)
                 }
             } finally {
                 _uiState.update { it.copy(isSubmitting = false) }
@@ -159,17 +307,15 @@ class ParkingViewModel(
     }
 
     fun consultarReserva(reservacionId: Int) {
-        if (_uiState.value.isSubmitting) return
-        viewModelScope.launch {
+        if (!sessionManager.isAuthenticated || _uiState.value.isSubmitting) return
+        activeScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
                 when (val result = repository.obtenerReserva(reservacionId)) {
                     is ApiResult.Success -> {
                         _uiState.update { it.copy(ultimaReservaConsultada = result.data) }
                     }
-                    is ApiResult.Error -> {
-                        _uiState.update { it.copy(errorMessage = result.message) }
-                    }
+                    is ApiResult.Error -> handleMutationError(result)
                 }
             } finally {
                 _uiState.update { it.copy(isSubmitting = false) }
@@ -178,8 +324,11 @@ class ParkingViewModel(
     }
 
     fun actualizarReserva(reservacionId: Int, nuevoEstacionamientoId: Int, usuarioId: Int) {
+        val activeSession = sessionManager.currentSession ?: return
         if (_uiState.value.isSubmitting) return
-        viewModelScope.launch {
+        val effectiveUsuarioId = if (activeSession.isAdmin) usuarioId else activeSession.usuarioId
+
+        activeScope.launch {
             _uiState.update {
                 it.copy(
                     isSubmitting = true,
@@ -191,7 +340,7 @@ class ParkingViewModel(
                 val body = ReservacioneDto(
                     reservacionId = reservacionId,
                     estacionamientoId = nuevoEstacionamientoId,
-                    usuarioId = usuarioId
+                    usuarioId = effectiveUsuarioId
                 )
                 when (val result = repository.actualizarReserva(reservacionId, body)) {
                     is ApiResult.Success -> {
@@ -202,9 +351,7 @@ class ParkingViewModel(
                         }
                         refreshData(preserveMessages = true)
                     }
-                    is ApiResult.Error -> {
-                        _uiState.update { it.copy(errorMessage = result.message) }
-                    }
+                    is ApiResult.Error -> handleMutationError(result)
                 }
             } finally {
                 _uiState.update { it.copy(isSubmitting = false) }
@@ -213,8 +360,8 @@ class ParkingViewModel(
     }
 
     fun cancelarReserva(reservacionId: Int) {
-        if (_uiState.value.isSubmitting) return
-        viewModelScope.launch {
+        if (!sessionManager.isAuthenticated || _uiState.value.isSubmitting) return
+        activeScope.launch {
             _uiState.update {
                 it.copy(
                     isSubmitting = true,
@@ -234,9 +381,7 @@ class ParkingViewModel(
                         }
                         refreshData(preserveMessages = true)
                     }
-                    is ApiResult.Error -> {
-                        _uiState.update { it.copy(errorMessage = result.message) }
-                    }
+                    is ApiResult.Error -> handleMutationError(result)
                 }
             } finally {
                 _uiState.update { it.copy(isSubmitting = false) }
@@ -244,11 +389,34 @@ class ParkingViewModel(
         }
     }
 
+    private suspend fun handleMutationError(error: ApiResult.Error) {
+        when (error.errorType) {
+            ApiErrorType.Unauthorized -> handleUnauthorized(error.message)
+            ApiErrorType.Conflict -> {
+                _uiState.update { it.copy(errorMessage = error.message) }
+                refreshData(preserveMessages = true)
+            }
+            else -> {
+                _uiState.update { it.copy(errorMessage = error.message) }
+            }
+        }
+    }
+
+    private fun handleUnauthorized(message: String) {
+        refreshJob?.cancel()
+        sessionManager.clearSession()
+        _uiState.value = ParkingUiState(
+            session = null,
+            loginErrorMessage = message
+        )
+    }
+
     fun seleccionarNivel(nivelId: Int?) {
         _uiState.update { it.copy(selectedNivelId = nivelId) }
     }
 
     fun actualizarFiltroUsuario(query: String) {
+        if (!_uiState.value.isAdmin) return
         val sanitized = query.filter { it.isDigit() }
         _uiState.update { it.copy(filtroUsuarioQuery = sanitized) }
     }
@@ -258,6 +426,12 @@ class ParkingViewModel(
     }
 
     fun limpiarMensajes() {
-        _uiState.update { it.copy(errorMessage = null, successMessage = null) }
+        _uiState.update {
+            it.copy(
+                loginErrorMessage = null,
+                errorMessage = null,
+                successMessage = null
+            )
+        }
     }
 }

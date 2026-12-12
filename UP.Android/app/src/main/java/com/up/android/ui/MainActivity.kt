@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +79,7 @@ import com.up.android.R
 import com.up.android.data.model.EstacionamientoDto
 import com.up.android.data.model.NiveleDto
 import com.up.android.data.model.ReservacioneDto
+import com.up.android.data.model.UserSession
 import com.up.android.data.model.VehiculoDto
 import com.up.android.ui.theme.UPAndroidTheme
 import com.up.android.ui.theme.UpElectricBlue
@@ -140,6 +143,25 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
+    LaunchedEffect(uiState.isAuthenticated) {
+        if (!uiState.isAuthenticated) {
+            selectedTab = 0
+        }
+    }
+
+    val activeSession = uiState.session
+    if (!uiState.isAuthenticated || activeSession == null) {
+        LoginScreen(
+            isLoggingIn = uiState.isLoggingIn,
+            errorMessage = uiState.loginErrorMessage,
+            isDarkTheme = isDarkTheme,
+            onToggleTheme = onToggleTheme,
+            onDismissError = viewModel::limpiarMensajes,
+            onLogin = viewModel::iniciarSesion
+        )
+        return
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -170,7 +192,7 @@ fun MainScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (selectedTab == 0) "Espacios disponibles" else "Reservas y tickets",
+                                    text = "${activeSession.nombre} · ${activeSession.rol}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = UpTheme.colors.onTopBarContainer.copy(alpha = 0.78f),
                                     maxLines = 1,
@@ -202,6 +224,15 @@ fun MainScreen(
                                 contentDescription = "Actualizar",
                                 modifier = Modifier.size(22.dp)
                             )
+                        }
+                        TextButton(
+                            onClick = { viewModel.cerrarSesion() },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = UpTheme.colors.onTopBarContainer
+                            ),
+                            modifier = Modifier.testTag("logout_button")
+                        ) {
+                            Text("Salir", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 )
@@ -290,6 +321,7 @@ fun MainScreen(
                     containerColor = UpTheme.colors.dangerContainer,
                     contentColor = UpTheme.colors.onDangerContainer,
                     borderColor = UpTheme.colors.danger.copy(alpha = 0.45f),
+                    modifier = Modifier.testTag("status_error_banner"),
                     onDismiss = { viewModel.limpiarMensajes() }
                 )
             }
@@ -301,6 +333,7 @@ fun MainScreen(
                     containerColor = UpTheme.colors.successContainer,
                     contentColor = UpTheme.colors.onSuccessContainer,
                     borderColor = UpTheme.colors.success.copy(alpha = 0.45f),
+                    modifier = Modifier.testTag("status_success_banner"),
                     onDismiss = { viewModel.limpiarMensajes() }
                 )
             }
@@ -358,6 +391,7 @@ private fun StatusBanner(
     containerColor: Color,
     contentColor: Color,
     borderColor: Color,
+    modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
     Card(
@@ -365,7 +399,7 @@ private fun StatusBanner(
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
@@ -456,10 +490,13 @@ fun DisponibilidadScreen(
     }
 
     selectedEstacionamiento?.let { est ->
+        val currentSession = uiState.session
         ReservarDialog(
             estacionamiento = est,
-            vehiculos = uiState.vehiculos,
-            defaultUsuarioId = uiState.selectedUsuarioId ?: 3,
+            session = currentSession,
+            isAdmin = uiState.isAdmin,
+            vehiculos = uiState.vehiculosVisibles,
+            defaultUsuarioId = currentSession?.usuarioId ?: uiState.selectedUsuarioId ?: 0,
             isSubmitting = uiState.isSubmitting,
             onConfirm = { usuarioId ->
                 onConfirmReserva(est.estacionamientoId, usuarioId)
@@ -723,17 +760,23 @@ private fun StatusPill(
 @Composable
 fun ReservarDialog(
     estacionamiento: EstacionamientoDto,
+    session: UserSession?,
+    isAdmin: Boolean,
     vehiculos: List<VehiculoDto>,
     defaultUsuarioId: Int,
     isSubmitting: Boolean,
     onConfirm: (usuarioId: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedUsuarioId by remember(vehiculos, defaultUsuarioId) {
+    var selectedUsuarioId by remember(vehiculos, defaultUsuarioId, isAdmin, session) {
         mutableIntStateOf(
-            vehiculos.firstOrNull { it.propietarioId == defaultUsuarioId }?.propietarioId
-                ?: vehiculos.firstOrNull()?.propietarioId
-                ?: defaultUsuarioId
+            if (isAdmin) {
+                vehiculos.firstOrNull { it.propietarioId == defaultUsuarioId }?.propietarioId
+                    ?: vehiculos.firstOrNull()?.propietarioId
+                    ?: defaultUsuarioId
+            } else {
+                session?.usuarioId ?: defaultUsuarioId
+            }
         )
     }
 
@@ -761,7 +804,7 @@ fun ReservarDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (vehiculos.isNotEmpty()) {
+                if (isAdmin && vehiculos.isNotEmpty()) {
                     Text(
                         text = "Selecciona vehículo / usuario:",
                         style = MaterialTheme.typography.titleSmall,
@@ -826,9 +869,20 @@ fun ReservarDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Usuario #$selectedUsuarioId",
+                            text = if (session != null) {
+                                "${session.nombre} (#${session.usuarioId})"
+                            } else {
+                                "Usuario #$selectedUsuarioId"
+                            },
                             style = UpTechnicalCodeStyle,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (vehiculos.isNotEmpty()) {
+                        Text(
+                            text = "Vehículo: ${vehiculos.first().placa}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -836,7 +890,10 @@ fun ReservarDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(selectedUsuarioId) },
+                onClick = {
+                    val targetId = if (isAdmin) selectedUsuarioId else (session?.usuarioId ?: selectedUsuarioId)
+                    onConfirm(targetId)
+                },
                 enabled = !isSubmitting,
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -867,42 +924,45 @@ fun ReservasScreen(
     var reservaAActualizar by remember { mutableStateOf<ReservacioneDto?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = uiState.filtroUsuarioQuery,
-            onValueChange = onFiltroUsuarioChange,
-            label = { Text("Filtrar por ID de usuario") },
-            placeholder = { Text("Ej: 3 (vacío = todos)") },
-            singleLine = true,
-            shape = RoundedCornerShape(8.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_search),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
-            trailingIcon = {
-                if (uiState.filtroUsuarioQuery.isNotEmpty()) {
-                    IconButton(onClick = { onFiltroUsuarioChange("") }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = "Limpiar filtro",
-                            modifier = Modifier.size(20.dp)
-                        )
+        if (uiState.isAdmin) {
+            OutlinedTextField(
+                value = uiState.filtroUsuarioQuery,
+                onValueChange = onFiltroUsuarioChange,
+                label = { Text("Filtrar por ID de usuario") },
+                placeholder = { Text("Ej: 3 (vacío = todos)") },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailingIcon = {
+                    if (uiState.filtroUsuarioQuery.isNotEmpty()) {
+                        IconButton(onClick = { onFiltroUsuarioChange("") }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = "Limpiar filtro",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = UpTheme.colors.cardBorder
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = UpTheme.colors.cardBorder
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("admin_user_filter")
+            )
+        }
 
         if (reservas.isEmpty()) {
             val emptyText = if (uiState.filtroUsuarioQuery.isNotBlank()) {
@@ -994,7 +1054,12 @@ fun ReservasScreen(
             disponibles = uiState.estacionamientosDisponibles,
             niveles = uiState.niveles,
             onConfirm = { nuevoEstacionamientoId ->
-                onActualizarReserva(reserva.reservacionId, nuevoEstacionamientoId, reserva.usuarioId)
+                val targetUsuarioId = if (uiState.isAdmin) {
+                    reserva.usuarioId
+                } else {
+                    uiState.session?.usuarioId ?: reserva.usuarioId
+                }
+                onActualizarReserva(reserva.reservacionId, nuevoEstacionamientoId, targetUsuarioId)
                 reservaAActualizar = null
             },
             onDismiss = { reservaAActualizar = null }

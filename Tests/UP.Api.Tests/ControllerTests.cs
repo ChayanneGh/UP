@@ -191,6 +191,17 @@ public class OtherControllersPostTests
     }
 
     [Fact]
+    public void UsuarioController_RequiresAdministratorForManagement()
+    {
+        var attribute = typeof(UsuarioController)
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
+            .Cast<AuthorizeAttribute>()
+            .Single();
+
+        Assert.Equal("Administrador", attribute.Roles);
+    }
+
+    [Fact]
     public async Task Vehiculo_Post_Returns201()
     {
         var service = new Mock<VehiculoSrv>(null!);

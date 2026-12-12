@@ -52,6 +52,39 @@ public class ServicesTests
     }
 
     [Fact]
+    public async Task EntradaSrv_RejectsDuplicateActiveSpaceOrVehicle()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new EntradaSrv(factory);
+        var first = new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId(),
+            Placa = NewPlate("P"),
+            Estado = true
+        };
+
+        Assert.True(await service.Create(first));
+        Assert.False(await service.Create(new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = first.EstacionamientoId,
+            UsuarioId = NewId(),
+            Placa = NewPlate("Q"),
+            Estado = true
+        }));
+        Assert.False(await service.Create(new Entrada
+        {
+            EntradaId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId(),
+            Placa = first.Placa,
+            Estado = true
+        }));
+    }
+
+    [Fact]
     public async Task SalidaSrv_HandlesExistingAndMissingRecords()
     {
         var factory = new TestDbContextFactory();
@@ -61,10 +94,22 @@ public class ServicesTests
         Assert.True(await service.Create(entity));
         Assert.NotNull(await service.ReadOne(entity.SalidaId));
         Assert.Null(await service.ReadOne(NewId()));
+        entity.HoraSalida = DateTime.UtcNow;
         Assert.True(await service.Update(entity.SalidaId, entity));
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.SalidaId));
         Assert.False(await service.Delete(NewId()));
+    }
+
+    [Fact]
+    public async Task SalidaSrv_RejectsSecondExitForSameEntry()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new SalidaSrv(factory);
+        var entradaId = NewId();
+
+        Assert.True(await service.Create(new Salida { SalidaId = NewId(), EntradaId = entradaId }));
+        Assert.False(await service.Create(new Salida { SalidaId = NewId(), EntradaId = entradaId }));
     }
 
     [Fact]
@@ -82,6 +127,27 @@ public class ServicesTests
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.EstacionamientoId));
         Assert.False(await service.Delete(NewId()));
+    }
+
+    [Fact]
+    public async Task ReservacioneSrv_RejectsDuplicateSpaceAndUser()
+    {
+        var factory = new TestDbContextFactory();
+        var service = new ReservacioneSrv(factory);
+        var reservation = new Reservacione
+        {
+            ReservacionId = NewId(),
+            EstacionamientoId = NewId(),
+            UsuarioId = NewId()
+        };
+
+        Assert.True(await service.Create(reservation));
+        Assert.False(await service.Create(new Reservacione
+        {
+            ReservacionId = NewId(),
+            EstacionamientoId = reservation.EstacionamientoId,
+            UsuarioId = reservation.UsuarioId
+        }));
     }
 
     [Fact]
@@ -111,6 +177,7 @@ public class ServicesTests
         Assert.True(await service.Create(entity));
         Assert.NotNull(await service.ReadOne(entity.ReservacionId));
         Assert.Null(await service.ReadOne(NewId()));
+        entity.UsuarioId = NewId();
         Assert.True(await service.Update(entity.ReservacionId, entity));
         Assert.False(await service.Update(NewId(), entity));
         Assert.True(await service.Delete(entity.ReservacionId));

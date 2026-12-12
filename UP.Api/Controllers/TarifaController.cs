@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using UP.Api.DTOs;
 using UP.Application.Service;
 using UP.Infrastructure.Entities;
@@ -7,6 +8,7 @@ namespace UP.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Roles = "Administrador")]
 public class TarifaController(TarifaSrv service) : ControllerBase
 {
     [HttpPost]

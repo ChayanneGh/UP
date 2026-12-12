@@ -103,6 +103,10 @@ public partial class P4rquingContext : DbContext
         {
             entity.HasKey(e => e.ReservacionId).HasName("PK__Reservac__145B3ED5CBB4E4FF");
 
+            entity.HasIndex(e => new { e.EstacionamientoId, e.UsuarioId })
+                .IsUnique()
+                .HasDatabaseName("UX_Reservaciones_Estacionamiento_Usuario");
+
             entity.HasOne(d => d.Estacionamiento).WithMany(p => p.Reservaciones)
                 .HasForeignKey(d => d.EstacionamientoId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -126,6 +130,10 @@ public partial class P4rquingContext : DbContext
         modelBuilder.Entity<Salida>(entity =>
         {
             entity.HasKey(e => e.SalidaId).HasName("PK__Salidas__DC997163D5802994");
+
+            entity.HasIndex(e => e.EntradaId)
+                .IsUnique()
+                .HasDatabaseName("UX_Salidas_Entrada");
 
             entity.Property(e => e.HoraSalida)
                 .HasDefaultValueSql("(getdate())")

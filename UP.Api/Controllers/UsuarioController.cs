@@ -10,6 +10,7 @@ namespace UP.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Roles = "Administrador")]
 public class UsuarioController(UsuarioSrv service) : ControllerBase
 {
     [HttpPost("login")]

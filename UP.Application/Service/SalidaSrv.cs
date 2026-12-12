@@ -10,6 +10,12 @@ public class SalidaSrv(IDbContextFactory<P4rquingContext> contextFactory)
     {
         await using var contexto = await contextFactory.CreateDbContextAsync();
 
+        var salidaExistente = await contexto.Salidas
+            .AnyAsync(s => s.EntradaId == salida.EntradaId);
+
+        if (salidaExistente)
+            return false;
+
         contexto.Salidas.Add(salida);
         return await contexto.SaveChangesAsync() > 0;
     }
@@ -32,9 +38,13 @@ public class SalidaSrv(IDbContextFactory<P4rquingContext> contextFactory)
     public virtual async Task<bool> Update(int Id, Salida salida)
     {
         if (Id != salida.SalidaId) return false;
-        await using var contexto = await contextFactory.CreateDbContextAsync();
 
-        contexto.Salidas.Update(salida);
+        await using var contexto = await contextFactory.CreateDbContextAsync();
+        var existente = await contexto.Salidas.FirstOrDefaultAsync(s => s.SalidaId == Id);
+        if (existente is null) return false;
+
+        existente.EntradaId = salida.EntradaId;
+        existente.HoraSalida = salida.HoraSalida;
         return await contexto.SaveChangesAsync() > 0;
     }
     public virtual async Task<bool> Delete(int Id)

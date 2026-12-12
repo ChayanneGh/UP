@@ -43,9 +43,12 @@ android {
                 "Release BASE_URL debe usar HTTPS: $normalizedReleaseUrl"
             }
             buildConfigField("String", "BASE_URL", "\"$normalizedReleaseUrl\"")
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {

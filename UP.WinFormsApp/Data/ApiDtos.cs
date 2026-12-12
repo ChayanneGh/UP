@@ -9,9 +9,17 @@ public sealed class UsuarioDto
     public string Rne { get; set; } = string.Empty;
     public string Telefono { get; set; } = string.Empty;
     public string Correo { get; set; } = string.Empty;
-    public string Contrasena { get; set; } = string.Empty;
     public bool? EsActivo { get; set; }
 }
+
+public sealed record LoginRequest(string Identifier, string Contrasena);
+
+public sealed record LoginResponse(
+    int UsuarioId,
+    string Nombre,
+    int? RolId,
+    string Rol,
+    string Token);
 
 public sealed class RoleDto
 {

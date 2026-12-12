@@ -1157,65 +1157,76 @@ private fun ReservationTicketCard(
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextButton(
+                OutlinedButton(
                     onClick = onConsultar,
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.textButtonColors(contentColor = UpTheme.colors.accentText)
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, UpTheme.colors.cardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = UpTheme.colors.accentText
+                    ),
+                    contentPadding = PaddingValues(vertical = 10.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_eye),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Consultar", style = MaterialTheme.typography.labelLarge)
                 }
 
-                if (canChangeSpot) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    OutlinedButton(
-                        onClick = onCambiar,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (canChangeSpot) {
+                        OutlinedButton(
+                            onClick = onCambiar,
+                            enabled = !isSubmitting,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, UpTheme.colors.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(vertical = 10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_swap),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Cambiar", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+
+                    Button(
+                        onClick = onCancelar,
                         enabled = !isSubmitting,
+                        modifier = if (canChangeSpot) Modifier.weight(1f) else Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, UpTheme.colors.cardBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurface
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = UpTheme.colors.danger,
+                            contentColor = UpPureWhite
                         ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(vertical = 10.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_swap),
+                            painter = painterResource(R.drawable.ic_cancel),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Cambiar", style = MaterialTheme.typography.labelLarge)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cancelar", style = MaterialTheme.typography.labelLarge)
                     }
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = onCancelar,
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = UpTheme.colors.danger,
-                        contentColor = UpPureWhite
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_cancel),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Cancelar", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

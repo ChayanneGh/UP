@@ -1,4 +1,8 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@using UP.BlazorApp.Client.Authentication
+@inject ClientSession Session
+@inject NavigationManager Navigation
+
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand d-flex align-items-center gap-2" href="">
             <span class="brand-mark" aria-hidden="true">UP</span>
@@ -14,6 +18,21 @@
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
     <nav class="nav flex-column">
+        @if (Session.IsAuthenticated)
+        {
+            <div class="nav-item px-3 text-white small mb-2">
+                Sesión: @Session.User!.Nombre
+            </div>
+        }
+        else
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="login">
+                    <i class="bi bi-box-arrow-in-right nav-icon" aria-hidden="true"></i> Iniciar sesión
+                </NavLink>
+            </div>
+        }
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 <i class="bi bi-house-fill nav-icon" aria-hidden="true"></i> Inicio
@@ -43,6 +62,23 @@
                 <i class="bi bi-file-earmark-bar-graph-fill nav-icon" aria-hidden="true"></i> Generar reportes
             </NavLink>
         </div>
+
+        @if (Session.IsAuthenticated)
+        {
+            <div class="nav-item px-3">
+                <button class="nav-link btn btn-link text-start w-100" @onclick="CerrarSesion">
+                    <i class="bi bi-box-arrow-left nav-icon" aria-hidden="true"></i> Cerrar sesión
+                </button>
+            </div>
+        }
     </nav>
 </div>
+
+@code {
+    private void CerrarSesion()
+    {
+        Session.SignOut();
+        Navigation.NavigateTo("/login");
+    }
+}
 

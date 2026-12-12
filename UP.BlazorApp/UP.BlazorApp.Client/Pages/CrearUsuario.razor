@@ -142,26 +142,16 @@
             }
             else
             {
-                // Fallback por si la base de datos o el endpoint no tiene roles cargados
-                roles = new List<RolOption>
-                {
-                    new(1, "Administrador"),
-                    new(2, "Operador"),
-                    new(3, "Usuario")
-                };
+                roles = [];
+                message = "La API no devolvió roles disponibles.";
+                hasError = true;
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            // Fallback con los roles estándar del sistema si no conecta con api/Role
-            roles = new List<RolOption>
-            {
-                new(1, "Administrador"),
-                new(2, "Operador"),
-                new(3, "Usuario")
-            };
-            message = "No se pudieron obtener los roles dinámicamente desde la API. Se cargaron los roles por defecto.";
-            hasError = false;
+            roles = [];
+            message = "No se pudieron cargar los roles desde la API. Inicie sesión con permisos de administrador.";
+            hasError = true;
         }
         finally
         {
@@ -204,14 +194,19 @@
             }
             else
             {
-                var errorText = await response.Content.ReadAsStringAsync();
-                message = $"La API rechazó el registro ({(int)response.StatusCode}): {errorText}";
+                message = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Unauthorized => "Debe iniciar sesión para registrar usuarios.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para registrar usuarios.",
+                    System.Net.HttpStatusCode.Conflict => "El usuario ya existe.",
+                    _ => "La API rechazó el registro. Verifique los datos e intente nuevamente."
+                };
                 hasError = true;
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            message = $"Error de conexión con la API: {ex.Message}";
+            message = "No se pudo conectar con la API.";
             hasError = true;
         }
         finally

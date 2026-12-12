@@ -272,14 +272,19 @@
             }
             else
             {
-                var errorText = await response.Content.ReadAsStringAsync();
-                message = $"La API rechazó la operación ({(int)response.StatusCode}): {errorText}";
+                message = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Unauthorized => "Debe iniciar sesión para registrar salidas.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para registrar salidas.",
+                    System.Net.HttpStatusCode.Conflict => "La entrada ya tiene una salida registrada.",
+                    _ => "La API rechazó la operación. Verifique la entrada e intente nuevamente."
+                };
                 hasError = true;
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            message = $"Error de conexión con la API: {ex.Message}";
+            message = "No se pudo conectar con la API o la sesión no es válida.";
             hasError = true;
         }
         finally

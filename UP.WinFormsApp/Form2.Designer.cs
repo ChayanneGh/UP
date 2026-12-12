@@ -92,7 +92,7 @@
             textBox2.Location = new Point(53, 75);
             textBox2.Margin = new Padding(2);
             textBox2.Name = "textBox2";
-            textBox2.PlaceholderText = "ID Vehiculo";
+            textBox2.PlaceholderText = "Placa";
             textBox2.Size = new Size(245, 27);
             textBox2.TabIndex = 2;
             textBox2.TextChanged += textBox2_TextChanged;
@@ -104,7 +104,7 @@
             textBox1.Location = new Point(53, 144);
             textBox1.Margin = new Padding(2);
             textBox1.Name = "textBox1";
-            textBox1.PlaceholderText = "ID Usuario";
+            textBox1.PlaceholderText = "ID del espacio";
             textBox1.Size = new Size(245, 27);
             textBox1.TabIndex = 1;
             // 
@@ -168,7 +168,7 @@
             textBox3.Location = new Point(53, 99);
             textBox3.Margin = new Padding(2);
             textBox3.Name = "textBox3";
-            textBox3.PlaceholderText = "ID Vehiculo";
+            textBox3.PlaceholderText = "Placa";
             textBox3.Size = new Size(245, 27);
             textBox3.TabIndex = 0;
             textBox3.TextChanged += textBox3_TextChanged;
@@ -186,7 +186,7 @@
             groupBox4.Size = new Size(947, 314);
             groupBox4.TabIndex = 5;
             groupBox4.TabStop = false;
-            groupBox4.Text = "Cofirma Reserva";
+            groupBox4.Text = "Confirma Reserva";
             groupBox4.Enter += groupBox4_Enter;
             // 
             // button3
@@ -236,7 +236,6 @@
             Name = "Form2";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Menu";
-            Load += Form2_Load_1;
             groupBox1.ResumeLayout(false);
             groupBox1.PerformLayout();
             groupBox2.ResumeLayout(false);

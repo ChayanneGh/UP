@@ -32,7 +32,6 @@ namespace UP.WinFormsApp
             textBox1.PlaceholderText = "ID del espacio";
             textBox3.PlaceholderText = "Placa";
 
-            button2.Click += button2_Click;
             button3.Click += button3_Click;
             listView1.DoubleClick += listView1_DoubleClick;
             Load += Form2_Load;
@@ -293,11 +292,6 @@ namespace UP.WinFormsApp
         }
 
         private void textBox3_TextChanged(object sender, EventArgs e)
-        {
-
-        }
-
-        private void Form2_Load_1(object sender, EventArgs e)
         {
 
         }
